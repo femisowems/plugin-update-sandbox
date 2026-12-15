@@ -15,7 +15,8 @@ import {
   DEFAULT_SETTINGS, HealthProbe, PluginInfo, PluginRunEntry, SiteSettings,
   SnapshotManifest, UpdateRun, assessPlugin, categorize, classifyJump,
   createManifest, evaluateHealth, generateRunbook, hasHoldFlag,
-  displayName, healthProbePaths, isSafeUpdate, orderForUpdate, parsePluginList, probeUrl,
+  displayName, healthDetails, healthProbePaths, isSafeUpdate, orderForUpdate, parsePluginList, probeUrl,
+  stripProbeBody,
   resolveSiteBaseUrl, snapshotId,
   transition, validateManifest, versionTable,
 } from './engine';
@@ -110,17 +111,35 @@ function debugLogTail(site: AnySite, lines = 200): string {
   } catch { return ''; }
 }
 
+// Last probes per site, so a manual Health check can compare against the
+// previous check as its baseline (status change, ms delta, already-broken).
+const lastHealthProbes = new Map<string, HealthProbe[]>();
+
 async function healthCheck(site: AnySite, activeSlugs: string[], baseline?: HealthProbe[], logBefore?: string) {
   // site.url carries the real scheme/host/port for Local's router mode;
   // never guess http://domain (localhost-mode + https sites false-fail).
+  const startedAt = Date.now();
   const baseUrl = resolveSiteBaseUrl(site || {});
   const probes: HealthProbe[] = [];
   for (const p of healthProbePaths(activeSlugs)) {
     probes.push(await probe(probeUrl(baseUrl, p.path), p.label));
   }
+  const siteKey = String((site && (site.id || site.domain || site.name)) || baseUrl);
+  const effectiveBaseline = baseline || lastHealthProbes.get(siteKey);
+  const result = evaluateHealth(probes, {
+    baseline: effectiveBaseline, debugLogBefore: logBefore, debugLogAfter: debugLogTail(site),
+  });
+  lastHealthProbes.set(siteKey, probes);
   return {
+    // Raw probes for internal baseline comparisons; the IPC handler strips
+    // bodies before anything reaches the renderer.
     probes,
-    result: evaluateHealth(probes, { baseline, debugLogBefore: logBefore, debugLogAfter: debugLogTail(site) }),
+    baseline: effectiveBaseline,
+    details: healthDetails(probes, effectiveBaseline || []),
+    baseUrl,
+    checkedAt: new Date(startedAt).toISOString(),
+    durationMs: Math.max(0, Date.now() - startedAt),
+    result,
   };
 }
 
@@ -385,7 +404,12 @@ export default function main(context?: any): void {
     [IPC.HEALTH]: async (siteId: string) => {
       const site = getSite(siteId);
       const plugins = await inventory(site).catch(() => [] as PluginInfo[]);
-      return healthCheck(site, plugins.filter((p) => p.status === 'active').map((p) => p.slug));
+      const check = await healthCheck(site, plugins.filter((p) => p.status === 'active').map((p) => p.slug));
+      return {
+        ...check,
+        probes: check.probes.map(stripProbeBody),
+        baseline: check.baseline ? check.baseline.map(stripProbeBody) : undefined,
+      };
     },
     [IPC.SETTINGS]: async (siteId: string) => loadSettings(getSite(siteId)),
     [IPC.SET_AUTO_UPDATE]: async (siteId: string, enabled: boolean, slug?: string) => {
