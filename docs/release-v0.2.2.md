@@ -4,7 +4,7 @@ Snapshot-first, one-by-one WordPress plugin updates inside Local, with health ch
 
 ![Annotated panel with numbered steps](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot-annotated.svg)
 
-![Animated walkthrough](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/walkthrough-animated.svg)
+![Animated walkthrough](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/walkthrough.gif)
 
 *Generic demo screenshot — no real site data.*
 
