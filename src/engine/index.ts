@@ -7,3 +7,4 @@ export * from './state';
 export * from './manifest';
 export * from './inventory';
 export * from './runbook';
+export * from './selection';

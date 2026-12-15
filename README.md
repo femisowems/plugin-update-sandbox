@@ -23,6 +23,11 @@ at a time, health-check after each, and roll back the one that breaks.
    ecommerce, then LMS, then page-builder stacks last. One at a time, per-site lock.
    Or update a **single plugin** from its inventory row — same snapshot
    requirement, health check, auto-rollback, and major-jump approval.
+   Inventory shows human plugin names (slug underneath), search + filters
+   (updates/safe/held/active/inactive), tick-box **bulk-selected** updates,
+   and **Update safe only** (active patch/minor, no holds, non-critical
+   stack) as the one-click batch. Flags carry plain-English labels with
+   explanations on hover; an activity log records the session.
 4. **Health check after each** — home, wp-login, wp-admin, plus shop/cart/checkout
    (WooCommerce) and courses (LearnDash): HTTP status, fatal-string scan, empty-body
    (white screen) detection, and a `debug.log` diff. Compared against a pre-run

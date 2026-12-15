@@ -5,7 +5,8 @@ import * as assert from 'node:assert';
 import {
   PluginInfo, assessPlugin, categorize, classifyJump, compareVersions,
   createManifest, diffDebugLog, evaluateHealth, generateRunbook,
-  healthProbePaths, orderForUpdate, parsePluginList, probeUrl,
+  displayName, filterPlugins, flagLabel, healthProbePaths, isSafeUpdate,
+  orderForUpdate, parsePluginList, probeUrl,
   resolveSiteBaseUrl, transition,
   validateManifest, versionTable,
 } from '../src/engine';
@@ -104,7 +105,7 @@ test('inventory parsing (WP-CLI JSON) + manifest + runbook', () => {
   assert.strictEqual(validateManifest({}).ok, false);
 
   const run = {
-    id: 'r1', siteId: 's1', siteName: 'OMI', snapshotId: manifest.id,
+    id: 'r1', siteId: 's1', siteName: 'Example Site', snapshotId: manifest.id,
     startedAt: '2026-12-15T00:00:00Z', finishedAt: '2026-12-15T00:10:00Z',
     entries: [
       { slug: 'redirection', fromVersion: '5.10.1', toVersion: '5.10.2', category: 'standard' as const, jump: 'patch' as const, flags: [], state: 'updated' as const },
@@ -119,16 +120,14 @@ test('inventory parsing (WP-CLI JSON) + manifest + runbook', () => {
 });
 
 /**
- * OMI-like fixture from the real Dec 14 rebuild inventory
- * (~/workspace/omi-rebuild/reports/plugin-inventory-baseline.csv +
- * updates-available.txt). Read-only: nothing here touches the OMI site.
- * pkg=NO in that report => hasPackage:false (licence-blocked premium).
+ * Large-site fixture modelled on a realistic builder + LMS + ecommerce
+ * inventory. hasPackage:false = licence-blocked premium plugin.
  */
-test('OMI fixture: ordering + holds match the Dec 14 lessons', () => {
-  const omi: PluginInfo[] = [
+test('large-site fixture: ordering + holds', () => {
+  const site: PluginInfo[] = [
     p('advanced-custom-fields', '6.8.11', '6.8.13.1'),
     p('code-snippets', '4.1.1', '4.2.0'),
-    p('elementor', '4.4.1', '4.4.3'), // broke a LearnDash widget on Dec 14; must go last
+    p('elementor', '4.4.1', '4.4.3'), // builder updates can break dependents; must go last
     p('formidable', '7.0', '7.2'),
     p('formidable-pro', '7.0.1', '7.2'),
     p('post-types-order', '2.4', '2.6.2'),
@@ -140,7 +139,7 @@ test('OMI fixture: ordering + holds match the Dec 14 lessons', () => {
     p('sfwd-lms', '3.4.1.1'), // no update: excluded
     p('woocommerce', '10.7.1', undefined, { status: 'inactive' }),
   ];
-  const ordered = orderForUpdate(omi).map((x) => x.slug);
+  const ordered = orderForUpdate(site).map((x) => x.slug);
   // Standard patch/minor first...
   assert.strictEqual(ordered[0], 'advanced-custom-fields');
   // ...page-builder stack last, Elementor after the other builder plugins it can break.
@@ -149,12 +148,12 @@ test('OMI fixture: ordering + holds match the Dec 14 lessons', () => {
   assert.strictEqual(ordered[ordered.length - 1], 'jet-engine'); // builder + major = very last
   assert.ok(!ordered.includes('sfwd-lms'));
 
-  const jetFlags = assessPlugin(omi.find((x) => x.slug === 'jet-engine')!);
+  const jetFlags = assessPlugin(site.find((x) => x.slug === 'jet-engine')!);
   assert.ok(jetFlags.some((f) => f.code === 'major-jump' && f.severity === 'hold'));
   assert.ok(jetFlags.some((f) => f.code === 'no-update-package' && f.severity === 'hold'));
   // Elementor 4.4.1 -> 4.4.3 is only a patch jump, so no major hold — the
-  // protection is ordering-last + health check + auto-rollback, as on Dec 14.
-  const elFlags = assessPlugin(omi.find((x) => x.slug === 'elementor')!);
+  // protection is ordering-last + health check + auto-rollback.
+  const elFlags = assessPlugin(site.find((x) => x.slug === 'elementor')!);
   assert.ok(!elFlags.some((f) => f.severity === 'hold'));
   assert.ok(elFlags.some((f) => f.code === 'critical-category'));
 });
@@ -201,4 +200,33 @@ test('health false positives: redirects, router-mode URLs, baseline empty body',
   } finally {
     server.close();
   }
+});
+
+test('display names, safe selection, search/filter, flag labels', () => {
+  assert.strictEqual(displayName(p('all-in-one-wp-migration', '7.87')), 'All In One WP Migration');
+  assert.strictEqual(displayName({ slug: 'elementor', title: 'Elementor Website Builder' }),
+    'Elementor Website Builder');
+  assert.strictEqual(displayName({ slug: 'x', title: 'Forms &amp; More' }), 'Forms & More');
+  // Safe: active patch/minor, standard stack, no holds.
+  assert.strictEqual(isSafeUpdate(p('classic-editor', '1.6.7', '1.7.0')), true);
+  assert.strictEqual(isSafeUpdate(p('elementor', '3.26.3', '3.26.4')), false); // builder stack
+  assert.strictEqual(isSafeUpdate(p('metform', '3.9.2', '4.3.9')), false); // major jump
+  assert.strictEqual(isSafeUpdate(p('jet-engine', '2.10.1', '2.10.2', { hasPackage: false })), false);
+  assert.strictEqual(isSafeUpdate(p('classic-editor', '1.6.7', '1.7.0', { status: 'inactive' })), false);
+  const list = [
+    { ...p('classic-editor', '1.6.7', '1.7.0', { title: 'Classic Editor' }), flags: assessPlugin(p('classic-editor', '1.6.7', '1.7.0')) },
+    { ...p('elementor', '3.26.3', '4.4.3', { title: 'Elementor' }), flags: assessPlugin(p('elementor', '3.26.3', '4.4.3')) },
+    { ...p('akismet', '5.3'), flags: [] },
+  ];
+  assert.deepStrictEqual(filterPlugins(list, 'classic').map((x) => x.slug), ['classic-editor']);
+  assert.deepStrictEqual(filterPlugins(list, '', 'safe').map((x) => x.slug), ['classic-editor']);
+  assert.deepStrictEqual(filterPlugins(list, '', 'held').map((x) => x.slug), ['elementor']);
+  assert.deepStrictEqual(filterPlugins(list, '', 'updates').map((x) => x.slug),
+    ['classic-editor', 'elementor']);
+  assert.strictEqual(flagLabel('major-jump'), 'Major jump — needs approval');
+  // Title round-trips through WP-CLI parsing.
+  const parsed = parsePluginList(JSON.stringify([
+    { name: 'classic-editor', title: 'Classic Editor', status: 'active', update: 'available', version: '1.6.7', update_version: '1.7.0', auto_update: 'off' },
+  ]));
+  assert.strictEqual(parsed[0].title, 'Classic Editor');
 });

@@ -15,7 +15,7 @@ import {
   DEFAULT_SETTINGS, HealthProbe, PluginInfo, PluginRunEntry, SiteSettings,
   SnapshotManifest, UpdateRun, assessPlugin, categorize, classifyJump,
   createManifest, evaluateHealth, generateRunbook, hasHoldFlag,
-  healthProbePaths, orderForUpdate, parsePluginList, probeUrl,
+  displayName, healthProbePaths, isSafeUpdate, orderForUpdate, parsePluginList, probeUrl,
   resolveSiteBaseUrl, snapshotId,
   transition, validateManifest, versionTable,
 } from './engine';
@@ -151,8 +151,14 @@ export default function main(context?: any): void {
   };
 
   const inventory = async (site: AnySite): Promise<PluginInfo[]> => {
-    const out = await wpCli.run(site, ['plugin', 'list', '--format=json']);
-    return parsePluginList(out);
+    try {
+      // --fields adds the human title; default WP-CLI output is slug-only.
+      const out = await wpCli.run(site, ['plugin', 'list', '--format=json',
+        '--fields=name,title,status,update,version,update_version,auto_update']);
+      return parsePluginList(out);
+    } catch {
+      return parsePluginList(await wpCli.run(site, ['plugin', 'list', '--format=json']));
+    }
   };
 
   const listSnapshots = (site: AnySite): SnapshotManifest[] => {
@@ -203,7 +209,17 @@ export default function main(context?: any): void {
     // exclusion lists, but NOT snapshot, health, rollback, or hold flags
     // (major-jump still needs approval; licence holds still hold).
     let ordered: PluginInfo[];
-    if (opts.onlySlug) {
+    if (Array.isArray(opts.onlySlugs) && opts.onlySlugs.length) {
+      // Bulk-selected: explicit choice, still ordered safely (builder last),
+      // holds/snapshot/health/rollback all still apply.
+      const wanted = new Set(opts.onlySlugs);
+      ordered = orderForUpdate(plugins.filter((p) => wanted.has(p.slug)), { includeInactive: true });
+      if (!ordered.length) throw new Error('None of the selected plugins has an update available. Refresh inventory.');
+    } else if (opts.safeOnly) {
+      ordered = orderForUpdate(plugins, { excludedSlugs: settings.excludedSlugs })
+        .filter((p) => isSafeUpdate(p));
+      if (!ordered.length) throw new Error('No safe updates right now (patch/minor, no holds, non-critical stack).');
+    } else if (opts.onlySlug) {
       const target = plugins.find((p) => p.slug === opts.onlySlug);
       if (!target) throw new Error(`Plugin ${opts.onlySlug} not found on this site. Refresh inventory.`);
       if (!target.updateAvailable) throw new Error(`${opts.onlySlug} has no update available (current ${target.version}).`);
@@ -220,7 +236,7 @@ export default function main(context?: any): void {
       id: snapshotId(), siteId: String(site.id), siteName: site.name,
       snapshotId: snapshot.id, startedAt: new Date().toISOString(),
       entries: ordered.map((p): PluginRunEntry => ({
-        slug: p.slug, fromVersion: p.version, toVersion: p.updateVersion,
+        slug: p.slug, title: displayName(p), fromVersion: p.version, toVersion: p.updateVersion,
         category: categorize(p.slug), jump: classifyJump(p.version, p.updateVersion),
         flags: assessPlugin(p), state: 'pending',
       })),
@@ -326,8 +342,12 @@ export default function main(context?: any): void {
       const site = getSite(siteId);
       const plugins = await inventory(site);
       return {
-        plugins: plugins.map((p) => ({ ...p, category: categorize(p.slug), flags: assessPlugin(p) })),
+        plugins: plugins.map((p) => ({
+          ...p, displayName: displayName(p), category: categorize(p.slug),
+          flags: assessPlugin(p), safe: isSafeUpdate(p),
+        })),
         orderedSlugs: orderForUpdate(plugins).map((p) => p.slug),
+        safeSlugs: orderForUpdate(plugins).filter((p) => isSafeUpdate(p)).map((p) => p.slug),
         settings: loadSettings(site),
       };
     },
