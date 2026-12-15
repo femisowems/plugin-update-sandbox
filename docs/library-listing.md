@@ -3,7 +3,7 @@
 ## Overview
 ![Annotated Plugin Update Sandbox panel with numbered steps](screenshot-annotated.svg)
 
-![Animated walkthrough](walkthrough-animated.svg)
+![Animated walkthrough](walkthrough.gif)
 
 Update WordPress plugins safely, one at a time. Plugin Update Sandbox snapshots your site first, updates plugins in a safe order (page builders, LMS and ecommerce last), health-checks home, login and admin after every update, and automatically rolls back the one plugin that breaks — keeping the rest updated.
 
@@ -35,7 +35,7 @@ Plugins only.
 ## Screenshots
 ![Annotated panel with numbered steps](screenshot-annotated.svg)
 
-![Animated walkthrough](walkthrough-animated.svg)
+![Animated walkthrough](walkthrough.gif)
 
 ![Plugin Update Sandbox panel](screenshot.svg)
 

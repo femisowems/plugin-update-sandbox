@@ -69,7 +69,7 @@ at a time, health-check after each, and roll back the one that breaks.
 
 ![Annotated Plugin Update Sandbox panel with numbered steps](docs/screenshot-annotated.svg)
 
-![Animated walkthrough](docs/walkthrough-animated.svg)
+![Animated walkthrough](docs/walkthrough.gif)
 
 1. **Install** — download the `.tgz` from the [latest release](https://github.com/femisowems/plugin-update-sandbox/releases/latest) (do not unzip); in Local go to **Add-ons → Installed → Install from disk**, select it, and toggle **Plugin Update Sandbox** on.
 2. **Open the panel** — start a site in Local and open **Tools → Update Sandbox**, then **Refresh inventory**.
