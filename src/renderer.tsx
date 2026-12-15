@@ -1,7 +1,10 @@
 /**
  * Plugin Update Sandbox — renderer panel ("Update Sandbox" site tab).
- * Plain React + inline styles (Local green / dark sidebar feel) so it does
- * not depend on @getflywheel/local-components being present/compatible.
+ * Plain React + inline styles matching Local's light system theme (white
+ * Tools panel, hairline borders, Local green pill buttons) with CSS-variable
+ * fallbacks, so it does not depend on @getflywheel/local-components being
+ * present/compatible. Background is transparent/inherited so the panel sits
+ * on Local's own surface instead of clashing with it.
  */
 import * as React from 'react';
 import { IPC } from './constants';
@@ -10,33 +13,41 @@ import { IPC } from './constants';
 type AnyObj = any;
 
 const GREEN = '#51bb7b';
-const DARK = '#262727';
+const GREEN_DARK = '#1f7a4d';
+// Local light theme tokens (with host CSS-variable fallbacks where plausible).
+const INK = 'var(--text, #262727)';
+const MUTED = 'var(--text-muted, #6e7370)';
+const SURFACE = 'var(--background, #ffffff)';
+const CARD = 'var(--card-background, #ffffff)';
+const BORDER = 'var(--border, #e3e0dc)';
+const SOFT = '#f7f5f2';
 const styles: Record<string, React.CSSProperties> = {
-  wrap: { fontFamily: '-apple-system, "Segoe UI", sans-serif', color: '#e8e8e8', background: DARK, padding: 20, minHeight: '100%', boxSizing: 'border-box' },
-  h: { color: '#fff', margin: '0 0 4px', fontSize: 20 },
-  sub: { color: '#a7a7a7', margin: '0 0 16px', fontSize: 13 },
-  card: { background: '#303131', border: '1px solid #3d3e3e', borderRadius: 8, padding: 14, marginBottom: 14 },
-  cardTitle: { color: '#fff', fontSize: 14, margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: 0.5 },
-  btn: { background: GREEN, color: '#10251a', border: 'none', borderRadius: 6, padding: '7px 14px', fontWeight: 600, cursor: 'pointer', marginRight: 8 },
-  btnGhost: { background: 'transparent', color: '#e8e8e8', border: '1px solid #555', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', marginRight: 8 },
-  btnDanger: { background: '#c0392b', color: '#fff', border: 'none', borderRadius: 6, padding: '7px 14px', fontWeight: 600, cursor: 'pointer', marginRight: 8 },
+  wrap: { fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: INK, background: 'transparent', padding: '24px 28px', minHeight: '100%', boxSizing: 'border-box', fontSize: 14, lineHeight: 1.45 },
+  h: { color: INK, margin: '0 0 4px', fontSize: 22, fontWeight: 600, letterSpacing: -0.2 },
+  sub: { color: MUTED, margin: '0 0 18px', fontSize: 13 },
+  card: { background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, padding: 16, marginBottom: 14, boxShadow: '0 1px 2px rgba(38,39,39,0.04)' },
+  cardTitle: { color: INK, fontSize: 12, fontWeight: 700, margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: 0.8 },
+  btn: { background: GREEN, color: '#ffffff', border: `1px solid ${GREEN}`, borderRadius: 999, padding: '7px 16px', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginRight: 8 },
+  btnGhost: { background: SURFACE, color: GREEN_DARK, border: `1px solid ${GREEN}`, borderRadius: 999, padding: '6px 14px', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginRight: 8 },
+  btnDanger: { background: '#c0392b', color: '#fff', border: '1px solid #c0392b', borderRadius: 999, padding: '7px 16px', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginRight: 8 },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
-  th: { textAlign: 'left', color: '#a7a7a7', borderBottom: '1px solid #444', padding: '6px 8px' },
-  td: { borderBottom: '1px solid #3a3b3b', padding: '6px 8px', verticalAlign: 'top' },
-  badge: { display: 'inline-block', borderRadius: 10, padding: '1px 8px', fontSize: 11, marginRight: 4 },
-  error: { background: '#4a2323', border: '1px solid #c0392b', color: '#ffd7d7', borderRadius: 8, padding: 12, marginBottom: 14, whiteSpace: 'pre-wrap' },
-  crash: { background: '#4a2323', border: '2px solid #c0392b', borderRadius: 8, padding: 14, marginBottom: 14 },
-  log: { background: '#1c1d1d', borderRadius: 6, padding: 10, fontSize: 11, maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
-  label: { fontSize: 13, marginRight: 16, cursor: 'pointer' },
+  th: { textAlign: 'left', color: MUTED, fontWeight: 600, borderBottom: `1px solid ${BORDER}`, padding: '6px 8px' },
+  td: { borderBottom: `1px solid ${BORDER}`, padding: '7px 8px', verticalAlign: 'top' },
+  badge: { display: 'inline-block', borderRadius: 999, padding: '1px 8px', fontSize: 11, fontWeight: 600, marginRight: 4 },
+  error: { background: '#fdf0ef', border: '1px solid #e6b0aa', color: '#922b21', borderRadius: 10, padding: 12, marginBottom: 14, whiteSpace: 'pre-wrap', fontSize: 13 },
+  crash: { background: '#fdf0ef', border: '1px solid #c0392b', borderRadius: 10, padding: 16, marginBottom: 14 },
+  log: { background: SOFT, border: `1px solid ${BORDER}`, color: INK, borderRadius: 8, padding: 10, fontSize: 11, maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
+  label: { fontSize: 13, marginRight: 16, cursor: 'pointer', color: INK },
+  select: { marginRight: 8, padding: '6px 8px', borderRadius: 8, border: `1px solid ${BORDER}`, background: SURFACE, color: INK, fontSize: 13 },
+  muted: { fontSize: 13, color: MUTED, margin: 0 },
 };
-
 function badge(text: string, bg: string): React.ReactNode {
-  return <span style={{ ...styles.badge, background: bg, color: '#111' }}>{text}</span>;
+  return <span style={{ ...styles.badge, background: bg, color: '#ffffff' }}>{text}</span>;
 }
 function stateBadge(state: string): React.ReactNode {
   const colors: Record<string, string> = {
-    updated: GREEN, held: '#e6c34a', 'rolled-back': '#e67e22', failed: '#e74c3c',
-    pending: '#95a5a6', updating: '#5dade2', checking: '#5dade2', skipped: '#7f8c8d',
+    updated: GREEN, held: '#b7950b', 'rolled-back': '#ca6f1e', failed: '#c0392b',
+    pending: '#7f8c8d', updating: '#2e86c1', checking: '#2e86c1', skipped: '#7f8c8d',
   };
   return badge(state, colors[state] || '#95a5a6');
 }
@@ -93,7 +104,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
 
       {crashed ? (
         <div style={styles.crash}>
-          <h3 style={{ ...styles.cardTitle, color: '#ffd7d7' }}>Crash / recovery</h3>
+          <h3 style={{ ...styles.cardTitle, color: '#922b21' }}>Crash / recovery</h3>
           <p style={{ fontSize: 13 }}>Health check is failing: {(health.result.failures || []).join(' | ')}</p>
           <button style={styles.btnDanger} disabled={!!busy} onClick={async () => {
             const entries = (run && run.entries) || [];
@@ -101,7 +112,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
             if (last) await call('revert', IPC.REVERT_PLUGIN, last.slug, last.fromVersion);
             refresh();
           }}>Revert last update</button>
-          <select value={disableSlug} onChange={(e) => setDisableSlug(e.target.value)} style={{ marginRight: 8, padding: 6 }}>
+          <select value={disableSlug} onChange={(e) => setDisableSlug(e.target.value)} style={styles.select}>
             <option value="">Disable plugin…</option>
             {plugins.map((p) => <option key={p.slug} value={p.slug}>{p.slug}</option>)}
           </select>
@@ -155,7 +166,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           </label>
         </div>
         {health && health.result ? (
-          <p style={{ fontSize: 13, color: health.result.ok ? GREEN : '#e74c3c' }}>
+          <p style={{ fontSize: 13, color: health.result.ok ? GREEN_DARK : '#c0392b' }}>
             Health: {health.result.ok ? 'OK' : `FAILING — ${(health.result.failures || []).join(' | ')}`}
           </p>
         ) : null}
@@ -172,12 +183,12 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
             <tbody>
               {plugins.map((p) => (
                 <tr key={p.slug}>
-                  <td style={styles.td}>{p.slug}{p.category && p.category !== 'standard' ? <> {badge(p.category, '#5dade2')}</> : null}</td>
+                  <td style={styles.td}>{p.slug}{p.category && p.category !== 'standard' ? <> {badge(p.category, '#2e86c1')}</> : null}</td>
                   <td style={styles.td}>{p.version}</td>
                   <td style={styles.td}>{p.updateAvailable ? p.updateVersion : '—'}</td>
                   <td style={styles.td}>{p.status}</td>
                   <td style={styles.td}>{(p.flags || []).map((f: AnyObj) => (
-                    <span key={f.code} title={f.message}>{badge(f.code, f.severity === 'hold' ? '#e6c34a' : f.severity === 'warn' ? '#e67e22' : '#95a5a6')}</span>
+                    <span key={f.code} title={f.message}>{badge(f.code, f.severity === 'hold' ? '#b7950b' : f.severity === 'warn' ? '#ca6f1e' : '#7f8c8d')}</span>
                   ))}</td>
                   <td style={styles.td}>
                     <input type="checkbox" checked={!!p.autoUpdate} onChange={async (e) => {
@@ -188,7 +199,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
               ))}
             </tbody>
           </table>
-        ) : <p style={{ fontSize: 13 }}>No inventory yet — is the site running? Hit “Refresh inventory”.</p>}
+        ) : <p style={styles.muted}>No inventory yet — is the site running? Hit “Refresh inventory”.</p>}
       </div>
 
       {run && run.entries ? (
@@ -242,7 +253,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
               ))}
             </tbody>
           </table>
-        ) : <p style={{ fontSize: 13 }}>No snapshots yet. Updates are refused until one exists.</p>}
+        ) : <p style={styles.muted}>No snapshots yet. Updates are refused until one exists.</p>}
       </div>
 
       <div style={styles.card}>
