@@ -1,15 +1,25 @@
 {
   "name": "plugin-update-sandbox",
   "productName": "Plugin Update Sandbox",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "author": "StarterDev",
   "keywords": [
-    "local-addon"
+    "local-addon",
+    "localwp",
+    "wordpress",
+    "plugin-updates",
+    "snapshot",
+    "backup",
+    "health-check",
+    "rollback",
+    "safe-mode",
+    "wp-cli",
+    "staging"
   ],
   "bgColor": "#063d24",
   "icon": "icon.svg",
   "slug": "plugin-update-sandbox",
-  "description": "Update WordPress plugins safely in Local \u2014 snapshot first, health-check each, auto-rollback the breaker!",
+  "description": "Update WordPress plugins safely, one at a time. Plugin Update Sandbox snapshots your site first, updates plugins in a safe order (page builders, LMS and ecommerce last), health-checks home, login and admin after every update, and automatically rolls back the one plugin that breaks — keeping the rest updated. Includes: per-plugin, selected and safe-only updates · major-jump and licence holds with plain-English explanations · compressed snapshots with labels and one-click restore · crash recovery, safe mode and debug-log viewer · auto-update policy, profiles and pins · scheduled dry runs · staging export with a live-replication runbook. Open a site in Local, go to Tools → Update Sandbox, take a snapshot, then update. Plugins only.",
   "renderer": "lib/renderer.js",
   "main": "lib/main.js",
   "repository": {
