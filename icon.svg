@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#063d24"/>
-  <!-- circular update arrow: thick, bright, near edge-to-edge -->
-  <path d="M 418 352 A 198 198 0 1 1 370 76" fill="none" stroke="#7be495" stroke-width="38" stroke-linecap="round"/>
-  <polygon points="432,114 346,60 364,144" fill="#7be495"/>
-  <!-- plugin puzzle piece: large white, high contrast -->
-  <rect x="150" y="140" width="212" height="212" rx="26" fill="#ffffff"/>
-  <rect x="226" y="104" width="60" height="52" fill="#ffffff"/>
-  <circle cx="256" cy="102" r="44" fill="#ffffff"/>
-  <rect x="114" y="216" width="52" height="60" fill="#ffffff"/>
-  <circle cx="112" cy="246" r="44" fill="#ffffff"/>
-  <circle cx="362" cy="246" r="36" fill="#063d24"/>
-  <circle cx="256" cy="352" r="36" fill="#063d24"/>
-  <!-- sandbox tray -->
-  <polygon points="52,392 256,468 460,392 460,448 256,512 52,448" fill="#51bb7b"/>
-  <polygon points="52,392 256,468 460,392 412,392 256,448 100,392" fill="#ffffff" opacity="0.28"/>
+  <!-- Transparent background: Local fills the tile with bgColor (#063d24),
+       so the glyph itself is drawn as large as possible. -->
+  <g transform="translate(256 246) scale(1.28) translate(-256 -256)">
+    <path d="M 418 352 A 198 198 0 1 1 370 76" fill="none" stroke="#7be495" stroke-width="42" stroke-linecap="round"/>
+    <polygon points="438,118 344,58 366,150" fill="#7be495"/>
+    <rect x="150" y="140" width="212" height="212" rx="26" fill="#ffffff"/>
+    <rect x="226" y="104" width="60" height="52" fill="#ffffff"/>
+    <circle cx="256" cy="102" r="44" fill="#ffffff"/>
+    <rect x="114" y="216" width="52" height="60" fill="#ffffff"/>
+    <circle cx="112" cy="246" r="44" fill="#ffffff"/>
+    <circle cx="362" cy="246" r="36" fill="#063d24"/>
+    <circle cx="256" cy="352" r="36" fill="#063d24"/>
+    <polygon points="52,392 256,468 460,392 460,448 256,512 52,448" fill="#51bb7b"/>
+    <polygon points="52,392 256,468 460,392 412,392 256,448 100,392" fill="#ffffff" opacity="0.28"/>
+  </g>
 </svg>

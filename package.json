@@ -1,14 +1,22 @@
 {
   "name": "plugin-update-sandbox",
   "productName": "Plugin Update Sandbox",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "StarterDev",
-  "description": "Snapshot-first, one-by-one WordPress plugin updates for Local, with health checks, auto-rollback, revert/crash recovery and a live-replication runbook. Plugins only, no AI.",
+  "description": "Update WordPress plugins safely, one at a time. Plugin Update Sandbox snapshots your site first, updates plugins in a safe order (page builders, LMS and ecommerce last), health-checks home, login and admin after every update, and automatically rolls back the one plugin that breaks \u2014 keeping the rest updated.\n\nIncludes: per-plugin, selected and safe-only updates \u00b7 major-jump and licence holds with plain-English explanations \u00b7 compressed snapshots with labels and one-click restore \u00b7 crash recovery, safe mode and debug-log viewer \u00b7 auto-update policy, profiles and pins \u00b7 scheduled dry runs \u00b7 staging export with a live-replication runbook.\n\nOpen a site in Local, go to Tools \u2192 Update Sandbox, take a snapshot, then update. Plugins only.",
   "keywords": [
     "local-addon",
+    "localwp",
     "wordpress",
     "plugin-updates",
-    "rollback"
+    "updates",
+    "rollback",
+    "snapshot",
+    "backup",
+    "health-check",
+    "safe-mode",
+    "wp-cli",
+    "staging"
   ],
   "bgColor": "#063d24",
   "icon": "icon.svg",
@@ -27,7 +35,10 @@
     "lib/",
     "package.json",
     "README.md",
-    "icon.svg"
+    "icon.svg",
+    "CHANGELOG.md",
+    "docs/library-listing.md",
+    "docs/screenshot.svg"
   ],
   "engines": {
     "local-by-flywheel": ">=9.1.1",
@@ -47,5 +58,13 @@
     "webpack-cli": "^5.1.4",
     "webpack-merge": "^5.10.0",
     "webpack-node-externals": "^3.0.0"
+  },
+  "homepage": "https://github.com/femisowems/plugin-update-sandbox",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/femisowems/plugin-update-sandbox.git"
+  },
+  "bugs": {
+    "url": "https://github.com/femisowems/plugin-update-sandbox/issues"
   }
 }
