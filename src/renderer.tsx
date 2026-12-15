@@ -26,25 +26,32 @@ const CARD = 'var(--card-background, #ffffff)';
 const BORDER = 'var(--border, #e3e0dc)';
 const SOFT = '#f7f5f2';
 const styles: Record<string, React.CSSProperties> = {
-  wrap: { fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: INK, background: 'transparent', padding: '24px 28px', minHeight: '100%', boxSizing: 'border-box', fontSize: 14, lineHeight: 1.45 },
+  wrap: { maxWidth: 1100, margin: '0 auto', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: INK, background: 'transparent', padding: '28px 32px 40px', minHeight: '100%', boxSizing: 'border-box', fontSize: 14, lineHeight: 1.45 },
   h: { color: INK, margin: '0 0 4px', fontSize: 22, fontWeight: 600, letterSpacing: -0.2 },
-  sub: { color: MUTED, margin: '0 0 18px', fontSize: 13 },
-  card: { background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, padding: 16, marginBottom: 14, boxShadow: '0 1px 2px rgba(38,39,39,0.04)' },
-  cardTitle: { color: INK, fontSize: 12, fontWeight: 700, margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: 0.8 },
-  btn: { background: GREEN, color: '#ffffff', border: `1px solid ${GREEN}`, borderRadius: 999, padding: '7px 16px', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginRight: 8 },
-  btnGhost: { background: SURFACE, color: GREEN_DARK, border: `1px solid ${GREEN}`, borderRadius: 999, padding: '6px 14px', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginRight: 8 },
-  btnDanger: { background: '#c0392b', color: '#fff', border: '1px solid #c0392b', borderRadius: 999, padding: '7px 16px', fontWeight: 600, fontSize: 13, cursor: 'pointer', marginRight: 8 },
+  sub: { color: MUTED, margin: '0 0 22px', fontSize: 13 },
+  card: { background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: '20px 22px', marginBottom: 18, boxShadow: '0 1px 2px rgba(38,39,39,0.04)' },
+  cardTitle: { color: INK, fontSize: 12, fontWeight: 700, margin: '0 0 14px', textTransform: 'uppercase', letterSpacing: 0.8 },
+  btn: { background: GREEN, color: '#ffffff', border: `1px solid ${GREEN}`, borderRadius: 999, padding: '7px 16px', fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  btnGhost: { background: SURFACE, color: GREEN_DARK, border: `1px solid ${GREEN}`, borderRadius: 999, padding: '6px 14px', fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  btnDanger: { background: '#c0392b', color: '#fff', border: '1px solid #c0392b', borderRadius: 999, padding: '7px 16px', fontWeight: 600, fontSize: 13, cursor: 'pointer' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
   th: { textAlign: 'left', color: MUTED, fontWeight: 600, borderBottom: `1px solid ${BORDER}`, padding: '6px 8px' },
-  td: { borderBottom: `1px solid ${BORDER}`, padding: '7px 8px', verticalAlign: 'top' },
+  td: { borderBottom: `1px solid ${BORDER}`, padding: '10px 8px', verticalAlign: 'top' },
+  row: { display: 'flex', flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' },
+  groupLabel: { fontSize: 11, fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: 0.7, color: MUTED, margin: '0 0 8px' },
+  details: { borderTop: `1px solid ${BORDER}`, marginTop: 16, paddingTop: 12 },
+  summary: { cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GREEN_DARK },
+  settingsGrid: { display: 'flex', flexWrap: 'wrap' as const, gap: '10px 22px', alignItems: 'center', marginTop: 12 },
+  note: { display: 'block', fontSize: 12, color: MUTED, marginTop: 2 },
+  toggle: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: MUTED, cursor: 'pointer', whiteSpace: 'nowrap' as const },
   badge: { display: 'inline-block', borderRadius: 999, padding: '1px 8px', fontSize: 11, fontWeight: 600, marginRight: 4 },
   error: { background: '#fdf0ef', border: '1px solid #e6b0aa', color: '#922b21', borderRadius: 10, padding: 12, marginBottom: 14, whiteSpace: 'pre-wrap', fontSize: 13 },
   crash: { background: '#fdf0ef', border: '1px solid #c0392b', borderRadius: 10, padding: 16, marginBottom: 14 },
   log: { background: SOFT, border: `1px solid ${BORDER}`, color: INK, borderRadius: 8, padding: 10, fontSize: 11, maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
-  label: { fontSize: 13, marginRight: 16, cursor: 'pointer', color: INK },
-  select: { marginRight: 8, padding: '6px 8px', borderRadius: 8, border: `1px solid ${BORDER}`, background: SURFACE, color: INK, fontSize: 13 },
+  label: { fontSize: 13, cursor: 'pointer', color: INK, display: 'flex', alignItems: 'center', gap: 6 },
+  select: { padding: '6px 8px', borderRadius: 8, border: `1px solid ${BORDER}`, background: SURFACE, color: INK, fontSize: 13 },
   muted: { fontSize: 13, color: MUTED, margin: 0 },
-  input: { padding: '7px 12px', borderRadius: 999, border: `1px solid ${BORDER}`, background: SURFACE, color: INK, fontSize: 13, marginRight: 8, minWidth: 220 },
+  input: { padding: '7px 12px', borderRadius: 999, border: `1px solid ${BORDER}`, background: SURFACE, color: INK, fontSize: 13, minWidth: 220 },
   slug: { color: MUTED, fontSize: 11 },
   chip: { display: 'inline-block', background: SOFT, border: `1px solid ${BORDER}`, borderRadius: 999, padding: '3px 10px', fontSize: 12, marginRight: 6, marginBottom: 6 },
   progressTrack: { height: 6, borderRadius: 999, background: SOFT, border: `1px solid ${BORDER}`, overflow: 'hidden', margin: '10px 0 2px' },
@@ -276,12 +283,9 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
       ) : null}
 
       <div style={styles.card}>
-        <h3 style={styles.cardTitle}>Run</h3>
-        {guardedButton({ label: 'Refresh inventory', reasons: busyReasons, noticeTitle: 'Refresh inventory is greyed out', onClick: refresh })}
-        {guardedButton({
-          label: 'Take snapshot', reasons: busyReasons, noticeTitle: 'Take snapshot is greyed out',
-          onClick: async () => { await call('snapshot', IPC.SNAPSHOT, snapLabel || undefined, { description: snapDesc || undefined, trigger: 'before-updates' }); setSnapLabel(''); setSnapDesc(''); refresh(); },
-        })}
+        <h3 style={styles.cardTitle}>Run updates</h3>
+        <p style={styles.groupLabel}>Update</p>
+        <div style={styles.row}>
         {guardedButton({
           label: `Update safe only (${safeSlugs.length})`, style: styles.btn,
           title: 'Patch/minor only, no holds, no page-builder/LMS/ecommerce stack',
@@ -305,8 +309,8 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           onClick: () => runBatch('update-selected', { onlySlugs: selected }),
         })}
         {guardedButton({
-          label: `Update all one-by-one (${updates.length} available)`,
-          title: 'All updates, held ones skipped with reasons',
+          label: `Update all (${updates.length})`,
+          title: 'All updates one-by-one, held ones skipped with reasons',
           noticeTitle: 'Update all is greyed out',
           reasons: batchBlockReasons({
             hasSnapshot: !!snapshots.length, count: updates.length, busy,
@@ -315,27 +319,48 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           }),
           onClick: () => runBatch('run-updates', {}),
         })}
+        </div>
+        <p style={{ ...styles.groupLabel, marginTop: 18 }}>Before you update</p>
+        <div style={styles.row}>
+        {guardedButton({
+          label: snapshots.length ? 'Take snapshot' : 'Take snapshot (required)', reasons: busyReasons, noticeTitle: 'Take snapshot is greyed out',
+          onClick: async () => { await call('snapshot', IPC.SNAPSHOT, snapLabel || undefined, { description: snapDesc || undefined, trigger: 'before-updates' }); setSnapLabel(''); setSnapDesc(''); refresh(); },
+        })}
         {guardedButton({
           label: 'Health check', reasons: busyReasons, noticeTitle: 'Health check is greyed out',
           onClick: async () => { const h = await call('health', IPC.HEALTH); if (h) { setHealth(h); setHealthOpen(!h.result.ok); } },
         })}
-        <div style={{ marginTop: 10 }}>
-          <input placeholder="Snapshot label (e.g. before updates)" value={snapLabel}
-            onChange={(e) => setSnapLabel(e.target.value)} style={{ marginRight: 8 }} />
-          <input placeholder="Description (optional)" value={snapDesc}
-            onChange={(e) => setSnapDesc(e.target.value)} style={{ minWidth: 260 }} />
+        {guardedButton({ label: 'Refresh inventory', reasons: busyReasons, noticeTitle: 'Refresh inventory is greyed out', onClick: refresh })}
         </div>
-        {guardedButton({
-          label: 'Dry run (check only)', reasons: busyReasons, noticeTitle: 'Dry run is greyed out',
-          onClick: async () => { const r = await call('dry-run', IPC.DRY_RUN); if (r) logActivity(`Dry run: ${r.summary}`); },
-        })}
-        {guardedButton({
-          label: 'Export staging bundle', reasons: busyReasons, noticeTitle: 'Export staging is greyed out',
-          onClick: async () => { const r = await call('export-staging', IPC.EXPORT_STAGING); if (r) logActivity(`Staging bundle: ${r.file}`); },
-        })}
-        <div style={{ marginTop: 12 }}>
-          <label style={styles.label}>Profile{' '}
-            <select value={settings.profile || 'cautious'} onChange={async (e) => {
+        <details style={styles.details}>
+          <summary style={styles.summary}>More actions &amp; snapshot details</summary>
+          <div style={{ ...styles.row, marginTop: 12 }}>
+            <input style={styles.input} placeholder="Snapshot label (e.g. before updates)" value={snapLabel}
+              onChange={(e) => setSnapLabel(e.target.value)} aria-label="Snapshot label" />
+            <input style={{ ...styles.input, minWidth: 260 }} placeholder="Description (optional)" value={snapDesc}
+              onChange={(e) => setSnapDesc(e.target.value)} aria-label="Snapshot description" />
+          </div>
+          <div style={{ ...styles.row, marginTop: 12 }}>
+          {guardedButton({
+            label: 'Dry run (check only)', reasons: busyReasons, noticeTitle: 'Dry run is greyed out',
+            onClick: async () => { const r = await call('dry-run', IPC.DRY_RUN); if (r) logActivity(`Dry run: ${r.summary}`); },
+          })}
+          {guardedButton({
+            label: 'Export staging bundle', reasons: busyReasons, noticeTitle: 'Export staging is greyed out',
+            onClick: async () => { const r = await call('export-staging', IPC.EXPORT_STAGING); if (r) logActivity(`Staging bundle: ${r.file}`); },
+          })}
+          </div>
+        </details>
+        <details style={styles.details}>
+          <summary style={styles.summary}>
+            Settings — profile: {settings.profile || 'cautious'} · schedule: {settings.schedule || 'off'}
+            {settings.approveMajor ? ' · major jumps approved' : ' · major jumps gated'}
+            {settings.autoUpdateEnabled ? ' · auto-update on' : ''}
+            {settings.safeMode ? ' · safe mode on' : ''}
+          </summary>
+          <div style={styles.settingsGrid}>
+          <label style={styles.label}>Profile
+            <select style={styles.select} value={settings.profile || 'cautious'} onChange={async (e) => {
               const r = await call('settings', IPC.SAVE_SETTINGS, { profile: e.target.value });
               if (r && r.settings) setSettings(r.settings);
             }}>
@@ -344,8 +369,8 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
               <option value="all-approved">All approved</option>
             </select>
           </label>
-          <label style={styles.label}>Schedule{' '}
-            <select value={settings.schedule || 'off'} onChange={async (e) => {
+          <label style={styles.label}>Schedule
+            <select style={styles.select} value={settings.schedule || 'off'} onChange={async (e) => {
               const r = await call('settings', IPC.SAVE_SETTINGS, { schedule: e.target.value });
               if (r && r.settings) setSettings(r.settings);
             }}>
@@ -358,7 +383,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
             <input type="checkbox" checked={!!settings.autoUpdateEnabled} onChange={async (e) => {
               const r = await call('auto-update', IPC.SET_AUTO_UPDATE, e.target.checked);
               if (r && r.settings) setSettings(r.settings);
-            }} /> Auto-update patch/minor (sandbox policy)
+            }} /> Auto-update patch/minor
           </label>
           <label style={styles.label}>
             <input type="checkbox" checked={!!settings.approveMajor}
@@ -368,9 +393,10 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
             <input type="checkbox" checked={!!settings.safeMode} onChange={async (e) => {
               const r = await call('safe-mode', IPC.SAFE_MODE, e.target.checked);
               if (r) setSettings(r);
-            }} /> Safe mode (boot with plugins disabled)
+            }} /> Safe mode (plugins disabled)
           </label>
-        </div>
+          </div>
+        </details>
         {health && health.result ? (() => {
           const details: AnyObj[] = health.details || (health.probes || []).map((pr: AnyObj) => ({
             label: pr.label, url: pr.url, finalUrl: pr.finalUrl || pr.url, status: pr.status,
@@ -457,19 +483,16 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
 
       <div style={styles.card}>
         <h3 style={styles.cardTitle}>Plugin inventory</h3>
-        <div>
-          <span style={styles.chip}>{plugins.length} plugins</span>
-          <span style={styles.chip}>{updates.length} updates</span>
-          <span style={styles.chip}>{safeSlugs.length} safe</span>
-          <span style={styles.chip}>{heldCount} held</span>
-          <span style={styles.chip}>{snapshots.length ? `snapshot ready (${snapshots.length})` : 'no snapshot yet'}</span>
-        </div>
+        <p style={{ ...styles.muted, marginBottom: 6 }}>
+          {plugins.length} plugins · {updates.length} updates · {safeSlugs.length} safe · {heldCount} held
+          {' · '}{snapshots.length ? `snapshot ready (${snapshots.length})` : 'no snapshot yet'}
+        </p>
         {orderedSlugs.length ? (
           <p style={styles.muted}>Update order: {orderedSlugs.map((slug) => {
             const p = plugins.find((x) => x.slug === slug); return p ? nameOf(p) : slug;
           }).join(' → ')}</p>
         ) : plugins.length ? <p style={styles.muted}>Everything is up to date. 🎉</p> : null}
-        <div style={{ margin: '12px 0' }}>
+        <div style={{ ...styles.row, margin: '14px 0' }}>
           <input style={styles.input} placeholder="Search plugins…" value={query}
             onChange={(e) => setQuery(e.target.value)} aria-label="Search plugins" />
           <select style={styles.select} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter plugins">
@@ -510,7 +533,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                   }} />
               </th>
               <th style={styles.th}>Plugin</th><th style={styles.th}>Current</th><th style={styles.th}>Update</th>
-              <th style={styles.th}>Status</th><th style={styles.th}>Flags</th><th style={styles.th}>Auto-update</th><th style={styles.th}>Action</th>
+              <th style={styles.th}>Status</th><th style={styles.th}>Notes</th><th style={styles.th}>Options</th><th style={styles.th}>Action</th>
             </tr></thead>
             <tbody>
               {visible.map((p) => (
@@ -534,21 +557,35 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                   </td>
                   <td style={styles.td}>
                     <strong>{nameOf(p)}</strong>
-                    {p.category && p.category !== 'standard' ? <> {badge(p.category, '#2e86c1')}</> : null}
-                    {p.safe ? <> {badge('safe', GREEN)}</> : null}
                     <div style={styles.slug}>{p.slug}</div>
                   </td>
                   <td style={styles.td}>{p.version}</td>
                   <td style={styles.td}>{p.updateAvailable ? p.updateVersion : '—'}</td>
-                  <td style={styles.td}>{p.status}</td>
-                  <td style={styles.td}>{(p.flags || []).map((f: AnyObj) => (
-                    <span key={f.code} title={f.message}>{badge(flagLabel(f.code), f.severity === 'hold' ? '#b7950b' : f.severity === 'warn' ? '#ca6f1e' : '#7f8c8d')}</span>
-                  ))}</td>
+                  <td style={{ ...styles.td, color: p.status === 'active' ? MUTED : INK }}>{p.status}</td>
                   <td style={styles.td}>
-                    <input type="checkbox" checked={!!p.autoUpdate} onChange={async (e) => {
-                      await call('plugin-auto-update', IPC.SET_AUTO_UPDATE, e.target.checked, p.slug); refresh();
-                    }} />
-                    <label style={{ display: 'block', fontSize: 11 }} title="Pinned plugins are never updated by batch/auto runs">
+                    {p.safe ? badge('Safe to update', GREEN) : null}
+                    {(p.flags || []).filter((f: AnyObj) => f.severity === 'hold').map((f: AnyObj) => (
+                      <span key={f.code} title={f.message}>{badge(
+                        f.code === 'major-jump' ? 'Major jump' : f.code === 'no-update-package' ? 'No update package' : flagLabel(f.code),
+                        '#b7950b')}</span>
+                    ))}
+                    {(p.flags || []).filter((f: AnyObj) => f.severity !== 'hold').map((f: AnyObj) => (
+                      <span key={f.code} style={styles.note} title={f.message}>
+                        {f.code === 'critical-category' ? 'Updates last (critical stack)'
+                          : f.code === 'auto-update-on' ? 'WP auto-update on'
+                          : flagLabel(f.code)}
+                      </span>
+                    ))}
+                    {p.category && p.category !== 'standard' && !(p.flags || []).some((f: AnyObj) => f.code === 'critical-category')
+                      ? <span style={styles.note}>{p.category}</span> : null}
+                  </td>
+                  <td style={styles.td}>
+                    <label style={styles.toggle} title="WordPress auto-update for this plugin">
+                      <input type="checkbox" checked={!!p.autoUpdate} onChange={async (e) => {
+                        await call('plugin-auto-update', IPC.SET_AUTO_UPDATE, e.target.checked, p.slug); refresh();
+                      }} /> Auto
+                    </label>
+                    <label style={{ ...styles.toggle, marginTop: 4 }} title="Pinned plugins are never updated by batch/auto runs">
                       <input type="checkbox" checked={(settings.pinnedSlugs || []).includes(p.slug)} onChange={async (e) => {
                         const pinned = e.target.checked
                           ? [...(settings.pinnedSlugs || []), p.slug]
@@ -592,7 +629,8 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
 
       {run && run.entries ? (
         <div style={styles.card}>
-          <h3 style={styles.cardTitle}>Version table — last run {run.id} (snapshot {run.snapshotId})</h3>
+          <h3 style={styles.cardTitle}>Last run</h3>
+          <p style={{ ...styles.muted, marginBottom: 10 }}>{run.id} · snapshot {run.snapshotId}</p>
           <table style={styles.table}>
             <thead><tr><th style={styles.th}>Plugin</th><th style={styles.th}>From → To</th><th style={styles.th}>Result</th><th style={styles.th}>Reason</th><th style={styles.th} /></tr></thead>
             <tbody>
@@ -624,18 +662,15 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
         </div>
       ) : null}
 
-      {!run || !run.entries ? (
-        <div style={styles.card}>
-          <h3 style={styles.cardTitle}>Version table</h3>
-          <div style={styles.empty}>No update run yet — take a snapshot, then update safe only, selected, or one plugin.</div>
-        </div>
-      ) : null}
-
       <div style={styles.card}>
-        <h3 style={styles.cardTitle}>Activity</h3>
+        <details>
+          <summary style={styles.summary}>Activity{activity.length ? ` (${activity.length})` : ''}</summary>
+          <div style={{ marginTop: 12 }}>
         {activity.length ? (
           <ul style={styles.activity}>{activity.map((a, i) => <li key={i}>{a}</li>)}</ul>
         ) : <div style={styles.empty}>Nothing yet this session — actions and results will appear here.</div>}
+          </div>
+        </details>
       </div>
 
       <div style={styles.card}>
@@ -682,12 +717,16 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
       </div>
 
       <div style={styles.card}>
-        <h3 style={styles.cardTitle}>Crash log (wp-content/debug.log tail)</h3>
+        <details>
+          <summary style={styles.summary}>Crash log (debug.log)</summary>
+          <div style={{ marginTop: 12 }}>
         <div style={{ marginBottom: 8 }}>{guardedButton({
           label: 'Refresh log', reasons: busyReasons, noticeTitle: 'Refresh log is greyed out',
           onClick: async () => { const r = await call('log', IPC.CRASH_LOG, 200); if (r) setLog(r.log || ''); },
         })}</div>
         <div style={styles.log}>{log || '(empty — enable WP_DEBUG_LOG to capture fatals)'}</div>
+          </div>
+        </details>
       </div>
     </div>
   );

@@ -76,6 +76,9 @@ at a time, health-check after each, and roll back the one that breaks.
   compressed `wp-content.tar.gz` snapshots (old copy snapshots still restore),
   human snapshot names/labels/details, profiles + pins, scheduled/manual dry
   runs, page-fingerprint diff notes, staging-bundle export.
+- ✅ v0.2.1: panel cleanup — primary update actions first, secondary
+  actions/settings tucked into collapsible sections, simpler inventory
+  notes/badges, compact Auto/Pin toggles. No features removed.
 - ⚠️ A full update + auto-rollback cycle on a healthy site is still not proven
   end-to-end in Local (logic is unit-tested; the live run is the remaining
   proof). Test on a throwaway site first.
