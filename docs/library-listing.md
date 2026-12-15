@@ -46,7 +46,7 @@ Latest release: https://github.com/femisowems/plugin-update-sandbox/releases/lat
 Full history: [CHANGELOG.md](../CHANGELOG.md).
 
 ## Details
-- **Version:** 0.2.4
+- **Version:** 0.2.5
 - **Tested up to:** Local 9.x (`engines.local-by-flywheel >=9.1.1`); installed and run in a real Local install — panel, inventory, snapshots and health checks verified
 - **Local requirement:** Local >= 9.1.1
 - **Works offline:** Yes for inventory/snapshots/health checks against the local site; plugin updates themselves need network access to download packages, as with any WordPress update

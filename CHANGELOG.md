@@ -1,5 +1,8 @@
 # Release notes
 
+## 0.2.5
+- Reverted Notes-mirror metadata test: restored rich description and expanded keywords (v0.2.3 detail-page setup). Overview/Release-notes tabs confirmed Library-side; submission answers prepared in `docs/submit-addon-answers.md`.
+
 ## 0.2.4
 - Package metadata restructured to exactly mirror the Notes add-on setup (field order, `keywords: ["local-addon"]`, one-line description, slug/repository/bugs/license/engines, bundledDependencies) adapted for Plugin Update Sandbox, to test whether Local's Overview/Release-notes tabs key off that structure. Rich overview copy remains in README/library listing.
 
