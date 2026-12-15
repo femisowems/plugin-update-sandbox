@@ -4,10 +4,11 @@ Snapshot-first, one-by-one WordPress **plugin** updates inside [Local](https://l
 with health checks, auto-rollback, revert/crash recovery, and a live-replication
 runbook. By StarterDev. Plugins only — no AI layer, by design.
 
-Born from a real update run (OMI Medical, 14 Dec 2026): Elementor 4.4.3 fatally
-broke a LearnDash widget and had to be rolled back to 4.4.1, five premium
-plugins were licence-blocked, and the run only became trustworthy because every
-step was health-checked. This add-on automates that manual process.
+Plugin updates can break a site in ways that only show up after the fact — a
+page-builder update that fatals an LMS widget, premium plugins that can't
+update without a licence, a white screen with no obvious culprit. This add-on
+makes the careful manual process automatic: snapshot first, update one plugin
+at a time, health-check after each, and roll back the one that breaks.
 
 ## What it does
 
@@ -35,27 +36,31 @@ step was health-checked. This add-on automates that manual process.
    safe-mode boot (mu-plugin guard that boots with no regular plugins active),
    and a `debug.log` tail viewer in the panel.
 
-## Honest status (v0.1.0 MVP)
+## Status (MVP)
 
 - ✅ Engine (ordering, version compare, health evaluation, state machine, flags,
   manifest, runbook) is pure TypeScript and unit-tested, including against a
-  fixture built from the real OMI Dec 14 plugin inventory.
+  fixture built from a realistic large-site plugin inventory.
 - ✅ TypeScript compiles clean; webpack builds `lib/main.js` + `lib/renderer.js`.
-- ⚠️ **Not yet run inside a real Local install.** Local's add-on API docs are stale
-  and the platform is deprioritised, so all Local touch points sit behind a
-  defensive adapter (`cradle.wpCli.run(site, [...])`, `addIpcAsyncListener`,
-  `siteInfoToolsItem` panel tab, modelled on `getflywheel/local-addon-instant-reload`).
-  First real-Local run is the Phase 0 spike: verify the panel tab appears, WP-CLI
-  inventory returns, and a snapshot/update/rollback cycle works on a throwaway site.
+- ✅ Installed and run inside a real Local install: panel renders in Tools,
+  WP-CLI plugin inventory returns, and snapshots are taken successfully.
+- ⚠️ Health checks false-positived on working sites (empty-body reports);
+  a fix is in v0.1.2, pending retest in Local.
+- ⚠️ A full update + auto-rollback cycle on a healthy site is not yet proven
+  end-to-end. Test on a throwaway site first.
 - ⚠️ Premium-plugin rollback currently uses wordpress.org reinstall; capturing a
   saved premium zip before updating is Phase 2. Licence-blocked plugins are
   detected and held, never bypassed.
 - ⚠️ Snapshot `wp-content` is a file copy, not a compressed archive; large sites
-  (OMI's export was 654 MB) will be slow. Incremental/compressed snapshots are Phase 2/3.
+  (hundreds of MB) will be slow. Incremental/compressed snapshots are Phase 2/3.
 - ⚠️ DB schema migrations from a bad update may not be undone by file/version
   rollback — whole-snapshot restore is the escalation path (the UI says so).
-- ❌ No visual diff, scheduled dry runs, profiles/pins UI, or staging-zip export yet
-  (later phases). No telemetry, no network calls except health probes to the local site.
+- ❌ No visual diff, scheduled dry runs/auto-update scheduling, profiles/pins UI,
+  or staging-zip export yet (later phases). No telemetry, no network calls
+  except health probes to the local site.
+- ⚠️ Local's add-on API docs are stale and the platform is deprioritised, so all
+  Local touch points sit behind a defensive adapter (`cradle.wpCli.run(site, [...])`,
+  `addIpcAsyncListener`, panel tab modelled on `getflywheel/local-addon-instant-reload`).
 
 ## Develop
 
