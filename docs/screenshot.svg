@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-label="Plugin Update Sandbox panel in Local, generic demo">
+  <rect width="1200" height="760" fill="#f7f5f2"/>
+  <rect x="40" y="36" width="1120" height="688" rx="18" fill="#ffffff" stroke="#e3e0dc"/>
+  <text x="80" y="96" font-family="Inter, Arial, sans-serif" font-size="38" font-weight="700" fill="#1d2327">Update Sandbox</text>
+  <text x="80" y="128" font-family="Inter, Arial, sans-serif" font-size="19" fill="#646970">Snapshot first, update one plugin at a time, health-check after each, auto-rollback the one that breaks.</text>
+  <text x="1020" y="96" font-family="Inter, Arial, sans-serif" font-size="17" fill="#646970" text-anchor="end">demo-site.local</text>
+
+  <rect x="80" y="158" width="1040" height="150" rx="14" fill="#ffffff" stroke="#e3e0dc"/>
+  <text x="108" y="192" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2" fill="#1d2327">UPDATE</text>
+  <rect x="108" y="210" width="220" height="46" rx="23" fill="#51bb7b"/>
+  <text x="218" y="239" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#ffffff" text-anchor="middle">Update safe only (2)</text>
+  <rect x="344" y="210" width="205" height="46" rx="23" fill="#ffffff" stroke="#51bb7b"/>
+  <text x="446" y="239" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600" fill="#237a45" text-anchor="middle">Update selected (0)</text>
+  <rect x="565" y="210" width="255" height="46" rx="23" fill="#ffffff" stroke="#51bb7b"/>
+  <text x="692" y="239" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600" fill="#237a45" text-anchor="middle">Update all one-by-one</text>
+  <text x="108" y="288" font-family="Inter, Arial, sans-serif" font-size="16" fill="#646970">Before you update:  Take snapshot  ·  Health check  ·  Refresh inventory</text>
+  <text x="1092" y="288" font-family="Inter, Arial, sans-serif" font-size="16" fill="#237a45" text-anchor="end">Health: OK</text>
+
+  <rect x="80" y="332" width="1040" height="252" rx="14" fill="#ffffff" stroke="#e3e0dc"/>
+  <text x="108" y="368" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2" fill="#1d2327">PLUGIN INVENTORY</text>
+  <text x="108" y="398" font-family="Inter, Arial, sans-serif" font-size="16" fill="#646970">12 plugins · 4 updates · 2 safe · 2 held · snapshot ready</text>
+  <line x1="108" y1="420" x2="1092" y2="420" stroke="#e3e0dc"/>
+  <g font-family="Inter, Arial, sans-serif" font-size="17">
+    <text x="108" y="452" font-weight="700" fill="#1d2327">Classic Editor</text><text x="520" y="452" fill="#646970">1.6.7 → 1.7.0</text>
+    <rect x="720" y="428" width="150" height="32" rx="16" fill="#e6f4ec"/><text x="795" y="450" fill="#237a45" text-anchor="middle">Safe to update</text>
+    <text x="1092" y="452" font-weight="600" fill="#237a45" text-anchor="end">Update</text>
+    <line x1="108" y1="472" x2="1092" y2="472" stroke="#eeeeec"/>
+    <text x="108" y="504" font-weight="700" fill="#1d2327">Example Forms</text><text x="520" y="504" fill="#646970">3.9.2 → 4.3.9</text>
+    <rect x="720" y="480" width="190" height="32" rx="16" fill="#f6ecd2"/><text x="815" y="502" fill="#7a5b00" text-anchor="middle">Major jump — approval</text>
+    <text x="1092" y="504" font-weight="600" fill="#237a45" text-anchor="end">Update</text>
+    <line x1="108" y1="524" x2="1092" y2="524" stroke="#eeeeec"/>
+    <text x="108" y="556" font-weight="700" fill="#1d2327">Example Page Builder</text><text x="520" y="556" fill="#646970">3.26.3 → 4.4.3</text>
+    <text x="720" y="556" fill="#646970">Updates last (critical stack)</text>
+    <text x="1092" y="556" font-weight="600" fill="#237a45" text-anchor="end">Update</text>
+  </g>
+
+  <rect x="80" y="608" width="1040" height="84" rx="14" fill="#f2f8f4" stroke="#cfe7d8"/>
+  <text x="108" y="642" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#1d2327">Snapshot ready</text>
+  <text x="108" y="670" font-family="Inter, Arial, sans-serif" font-size="16" fill="#646970">Dec 15, 3:01 PM — before updates · compressed wp-content + database · restore available</text>
+</svg>

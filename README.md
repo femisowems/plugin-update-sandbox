@@ -4,11 +4,24 @@ Snapshot-first, one-by-one WordPress **plugin** updates inside [Local](https://l
 with health checks, auto-rollback, revert/crash recovery, and a live-replication
 runbook. By StarterDev. Plugins only — no AI layer, by design.
 
+**Current version: v0.2.1**
+
+![Plugin Update Sandbox panel in Local (generic demo)](docs/screenshot.svg)
+
+*Generic demo screenshot — no real site data.*
+
 Plugin updates can break a site in ways that only show up after the fact — a
 page-builder update that fatals an LMS widget, premium plugins that can't
 update without a licence, a white screen with no obvious culprit. This add-on
 makes the careful manual process automatic: snapshot first, update one plugin
 at a time, health-check after each, and roll back the one that breaks.
+
+## Quick start
+
+1. Start a site in Local and open **Tools → Update Sandbox**.
+2. **Refresh inventory**, then **Take snapshot** — updates stay blocked until a snapshot exists.
+3. Run **Update safe only**, update selected plugins, or update one plugin from its row.
+4. Review the version table; revert a plugin or restore the snapshot if anything looks wrong.
 
 ## What it does
 
@@ -65,7 +78,7 @@ at a time, health-check after each, and roll back the one that breaks.
 
 - ✅ Engine (ordering, version compare, health evaluation, state machine, flags,
   manifest, runbook, archive, fingerprint, scheduling, profiles) is pure
-  TypeScript and unit-tested (17 tests), including a simulated
+  TypeScript and unit-tested (18 tests), including a simulated
   update/rollback/held loop and archive round-trips.
 - ✅ TypeScript compiles clean; webpack builds `lib/main.js` + `lib/renderer.js`.
 - ✅ Installed and run inside a real Local install: panel renders in Tools,
