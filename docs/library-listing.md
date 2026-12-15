@@ -8,15 +8,18 @@
 Update WordPress plugins safely, one at a time. Plugin Update Sandbox snapshots your site first, updates plugins in a safe order (page builders, LMS and ecommerce last), health-checks home, login and admin after every update, and automatically rolls back the one plugin that breaks — keeping the rest updated.
 
 ### Features
-- Per-plugin, selected, safe-only and all-at-once (one-by-one) updates
-- Snapshot-first: updates are refused until a compressed snapshot exists
-- Health checks after every update, with per-route detail and baseline comparison
-- Auto-rollback to the exact previous version (saved premium zip first)
-- Major-jump and licence holds, explained in plain English
-- Crash recovery, safe mode, debug-log viewer, one-click snapshot restore
-- Auto-update policy, profiles (Safe/Cautious/All-approved) and per-plugin pins
-- Scheduled dry runs while Local is open
-- Staging export with a live-replication runbook
+- **Plugin inventory** — see current/available versions, status, and plain-English warnings for every plugin, with search and filters for updates, safe updates, holds, and active/inactive plugins.
+- **Snapshot first** — a compressed database + `wp-content` snapshot is required before any update, with a human-readable name, optional label/description, and expandable details, so there is always a way back.
+- **Safe update order** — plugins update one at a time, lower-risk updates first and ecommerce, LMS, and page-builder stacks last, so a failure is isolated to one plugin.
+- **Flexible update choices** — update a single plugin, a ticked selection, **safe updates only**, or everything one-by-one; every route gets the same snapshot, health check, and rollback protection.
+- **Health checks** — home, login, admin, and relevant shop/course pages are checked after each update for errors, white screens, redirects, response times, and new `debug.log` entries, compared against the pre-update baseline with per-route detail.
+- **Auto-rollback** — a plugin that breaks the health check is restored to its exact previous version from a copy saved before the update (premium-safe), while successful updates stay in place.
+- **Major-jump and licence holds** — large version jumps and plugins without a downloadable package wait for your decision; greyed-out buttons explain what to do first, with one-click fixes where possible.
+- **Crash recovery** — revert one plugin, restore a whole-site snapshot, disable a problem plugin, boot in safe mode, or read the `debug.log` tail in the panel.
+- **Auto-update controls** — Safe/Cautious/All-approved profiles, per-plugin pins and auto-update toggles, and daily/weekly scheduled dry runs while Local is open; a dry run reports what would happen without changing the site.
+- **Version table and activity log** — a clear record of what updated, was held, failed, or rolled back, with versions and reasons.
+- **Page fingerprint diff** — page titles, visible text, and structure are compared before/after each update to flag content or layout changes (text/structure, not pixels).
+- **Staging export and live runbook** — export a staging bundle plus step-by-step instructions for repeating the verified updates on live, with rollback points.
 
 ### Getting started
 1. **Install** — Add-ons → Installed → Install from disk, select the release `.tgz` (do not unzip), toggle **Plugin Update Sandbox** on.
