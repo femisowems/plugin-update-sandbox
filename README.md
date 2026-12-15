@@ -4,7 +4,7 @@ Snapshot-first, one-by-one WordPress **plugin** updates inside [Local](https://l
 with health checks, auto-rollback, revert/crash recovery, and a live-replication
 runbook. By StarterDev. Plugins only — no AI layer, by design.
 
-**Current version: v0.2.2**
+**Current version: v0.2.3**
 
 ![Plugin Update Sandbox panel in Local (generic demo)](docs/screenshot.svg)
 

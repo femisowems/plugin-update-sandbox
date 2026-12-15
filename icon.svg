@@ -2,8 +2,14 @@
   <!-- Transparent background: Local fills the tile with bgColor (#063d24),
        so the glyph itself is drawn as large as possible. -->
   <g transform="translate(256 246) scale(1.28) translate(-256 -256)">
-    <path d="M 418 352 A 198 198 0 1 1 370 76" fill="none" stroke="#7be495" stroke-width="42" stroke-linecap="round"/>
-    <polygon points="438,118 344,58 366,150" fill="#7be495"/>
+    <!-- Animated rollback arrow: SMIL runs inside an <img> in Chromium/Electron
+         (Local's detail page), and the first frame is the static logo fallback
+         anywhere animation is stripped (e.g. GitHub). -->
+    <g>
+      <animateTransform attributeName="transform" type="rotate" from="0 256 256" to="-360 256 256" dur="14s" repeatCount="indefinite"/>
+      <path d="M 418 352 A 198 198 0 1 1 370 76" fill="none" stroke="#7be495" stroke-width="42" stroke-linecap="round"/>
+      <polygon points="438,118 344,58 366,150" fill="#7be495"/>
+    </g>
     <rect x="150" y="140" width="212" height="212" rx="26" fill="#ffffff"/>
     <rect x="226" y="104" width="60" height="52" fill="#ffffff"/>
     <circle cx="256" cy="102" r="44" fill="#ffffff"/>

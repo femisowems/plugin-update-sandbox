@@ -1,9 +1,9 @@
 # Plugin Update Sandbox — Local Add-on Library listing
 
 ## Overview
-![Annotated Plugin Update Sandbox panel with numbered steps](screenshot-annotated.svg)
+![Annotated Plugin Update Sandbox panel with numbered steps](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot-annotated.svg)
 
-![Animated walkthrough](walkthrough.gif)
+![Animated walkthrough](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/walkthrough.gif)
 
 Update WordPress plugins safely, one at a time. Plugin Update Sandbox snapshots your site first, updates plugins in a safe order (page builders, LMS and ecommerce last), health-checks home, login and admin after every update, and automatically rolls back the one plugin that breaks — keeping the rest updated.
 
@@ -33,20 +33,20 @@ Update WordPress plugins safely, one at a time. Plugin Update Sandbox snapshots 
 Plugins only.
 
 ## Screenshots
-![Annotated panel with numbered steps](screenshot-annotated.svg)
+![Annotated panel with numbered steps](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot-annotated.svg)
 
-![Animated walkthrough](walkthrough.gif)
+![Animated walkthrough](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/walkthrough.gif)
 
-![Plugin Update Sandbox panel](screenshot.svg)
+![Plugin Update Sandbox panel](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot.svg)
 
-*Generic demo screenshot — no real site data. Banner: `assets/banner/banner-c-1200x630.png` in the repository.*
+*Generic demo screenshot — no real site data. Banner (1200×630): https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/assets/banner/banner-c-1200x630.png*
 
 ## Release notes
 Latest release: https://github.com/femisowems/plugin-update-sandbox/releases/latest
 Full history: [CHANGELOG.md](../CHANGELOG.md).
 
 ## Details
-- **Version:** 0.2.2
+- **Version:** 0.2.3
 - **Tested up to:** Local 9.x (`engines.local-by-flywheel >=9.1.1`); installed and run in a real Local install — panel, inventory, snapshots and health checks verified
 - **Local requirement:** Local >= 9.1.1
 - **Works offline:** Yes for inventory/snapshots/health checks against the local site; plugin updates themselves need network access to download packages, as with any WordPress update
@@ -55,3 +55,25 @@ Full history: [CHANGELOG.md](../CHANGELOG.md).
 - **Repository:** https://github.com/femisowems/plugin-update-sandbox
 - **Issues:** https://github.com/femisowems/plugin-update-sandbox/issues
 - **Developed by:** StarterDev
+
+## Submission pack (for https://localwp.com/submit-addon/)
+- **Name:** Plugin Update Sandbox
+- **Author:** StarterDev
+- **Short description:** Snapshot-first, one-by-one WordPress plugin updates in Local, with health checks and auto-rollback.
+- **Repository / download:** https://github.com/femisowems/plugin-update-sandbox/releases/latest (`.tgz`, install from disk)
+- **Icon:** https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/icon.svg (animated rollback arrow; static fallback frame)
+- **Banner:** https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/assets/banner/banner-c-1200x630.png
+- **Screenshots:** https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot-annotated.svg · https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot.svg
+- **Animated walkthrough:** https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/walkthrough.gif
+- **Overview copy:** the Overview/Features/Getting-started sections above, pasted as-is (image URLs are absolute so they render outside the repo).
+
+> Why this is needed: Local's install-from-disk detail page renders only
+> `package.json` fields — `productName`, `author`, plain-text `description`,
+> `icon` on `bgColor`, version/license, and homepage/repository/bugs links.
+> There is no package.json field for screenshots, banners or README rendering
+> (verified against getflywheel/local-addon-notes and
+> local-addon-instant-reload, whose package.json files are equally sparse).
+> The rich Overview / Release notes / Details tabs on Notes and Xdebug + VS Code
+> come from their Local Add-on Library (marketplace) records, keyed by `slug`;
+> they appear only once an add-on is accepted into the library via the
+> submit-addon form above.
