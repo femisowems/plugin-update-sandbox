@@ -35,7 +35,10 @@
     "lib/",
     "package.json",
     "README.md",
-    "icon.svg"
+    "icon.svg",
+    "CHANGELOG.md",
+    "docs/library-listing.md",
+    "docs/screenshot.svg"
   ],
   "engines": {
     "local-by-flywheel": ">=9.1.1",
