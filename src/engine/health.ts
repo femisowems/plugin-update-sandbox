@@ -49,13 +49,17 @@ export function evaluateHealth(
     else if (probe.status === 404 && probe.label === 'home') problems.push('HTTP 404 on home page');
     const fatal = bodyHasFatal(probe.body);
     if (fatal) problems.push(`fatal string in body: "${fatal}"`);
-    if (probe.status !== undefined && probe.status >= 200 && probe.status < 400
-      && probe.body !== undefined && probe.body.trim().length === 0) {
+    // Only a 200 with no body is a white-screen signal. Redirects (3xx)
+    // legitimately have empty bodies — wp-admin -> wp-login is a 302 —
+    // and the probe follows them, so a final 3xx is not a failure.
+    if (probe.status === 200 && probe.body !== undefined && probe.body.trim().length === 0) {
       problems.push('empty body (possible white screen)');
     }
     if (!problems.length) continue;
     const base = baselineByLabel.get(probe.label);
-    const baseBroken = base && (base.error || (base.status !== undefined && base.status >= 500) || bodyHasFatal(base.body));
+    const baseBroken = base && (base.error || (base.status !== undefined && base.status >= 500)
+      || (base.status === 200 && base.body !== undefined && base.body.trim().length === 0)
+      || bodyHasFatal(base.body));
     const msg = `${probe.label} (${probe.url}): ${problems.join('; ')}`;
     if (baseBroken) warnings.push(`${msg} — already broken before the update, not counted as new.`);
     else failures.push(msg);
@@ -83,4 +87,46 @@ export function healthProbePaths(activeSlugs: string[]): Array<{ label: string; 
     probes.push({ label: 'courses', path: '/courses/' });
   }
   return probes;
+}
+
+/** Loose shape of a Local site object (fields vary by Local version/router mode). */
+export interface SiteUrlFields {
+  url?: string; domain?: string; host?: string; name?: string;
+  httpPort?: number; port?: number;
+  ports?: { [name: string]: number | number[] };
+  ssl?: boolean; https?: boolean;
+}
+
+/**
+ * Resolve the base URL Local actually serves this site on.
+ * Prefer site.url — Local computes it for the active router mode
+ * (site domains: http://name.local, localhost mode: http://localhost:10003,
+ * https when SSL is trusted). Guessing http://domain breaks localhost-mode
+ * and https sites, which is how working sites reported "empty body".
+ */
+export function resolveSiteBaseUrl(site: SiteUrlFields): string {
+  if (site && site.url) {
+    try {
+      const u = new URL(site.url);
+      if (u.protocol === 'http:' || u.protocol === 'https:') {
+        return u.origin + u.pathname.replace(/\/+$/, '');
+      }
+    } catch { /* fall through to domain construction */ }
+  }
+  let host = String((site && (site.domain || site.host || site.name)) || 'localhost')
+    .replace(/^https?:\/\//, '').split('/')[0];
+  let embeddedPort: string | undefined;
+  const m = host.match(/^(.+):(\d+)$/);
+  if (m) { host = m[1]; embeddedPort = m[2]; }
+  const portField = site && (site.httpPort || site.port
+    || (site.ports && (Array.isArray(site.ports.http) ? site.ports.http[0] : site.ports.http)));
+  const port = embeddedPort || (portField ? String(portField) : undefined);
+  const scheme = site && (site.ssl || site.https || port === '443') ? 'https' : 'http';
+  const defaultPort = scheme === 'https' ? '443' : '80';
+  const portPart = port && port !== defaultPort ? `:${port}` : '';
+  return `${scheme}://${host}${portPart}`;
+}
+
+export function probeUrl(baseUrl: string, path: string): string {
+  return baseUrl.replace(/\/+$/, '') + (path.startsWith('/') ? path : `/${path}`);
 }

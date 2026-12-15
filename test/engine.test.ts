@@ -1,9 +1,12 @@
 import { test } from 'node:test';
+import * as http from 'http';
+import { probe } from '../src/probe';
 import * as assert from 'node:assert';
 import {
   PluginInfo, assessPlugin, categorize, classifyJump, compareVersions,
   createManifest, diffDebugLog, evaluateHealth, generateRunbook,
-  healthProbePaths, orderForUpdate, parsePluginList, transition,
+  healthProbePaths, orderForUpdate, parsePluginList, probeUrl,
+  resolveSiteBaseUrl, transition,
   validateManifest, versionTable,
 } from '../src/engine';
 
@@ -154,4 +157,48 @@ test('OMI fixture: ordering + holds match the Dec 14 lessons', () => {
   const elFlags = assessPlugin(omi.find((x) => x.slug === 'elementor')!);
   assert.ok(!elFlags.some((f) => f.severity === 'hold'));
   assert.ok(elFlags.some((f) => f.code === 'critical-category'));
+});
+
+test('health false positives: redirects, router-mode URLs, baseline empty body', async () => {
+  // 302 with empty body (wp-admin -> wp-login) is not a white screen.
+  assert.strictEqual(evaluateHealth([
+    { label: 'wp-admin', url: 'http://x.local/wp-admin/', status: 302, body: '' },
+  ]).ok, true);
+  // A real 200 white screen still fails...
+  assert.strictEqual(evaluateHealth([
+    { label: 'home', url: 'http://x.local/', status: 200, body: '  ' },
+  ]).ok, false);
+  // ...unless it was already like that in the baseline (delta-only).
+  const delta = evaluateHealth(
+    [{ label: 'home', url: 'http://x.local/', status: 200, body: '' }],
+    { baseline: [{ label: 'home', url: 'http://x.local/', status: 200, body: '' }] },
+  );
+  assert.strictEqual(delta.ok, true);
+  assert.strictEqual(delta.warnings.length, 1);
+
+  // site.url wins: localhost router mode port + https are preserved.
+  assert.strictEqual(resolveSiteBaseUrl({ url: 'http://localhost:10003/', domain: 'x.local' }), 'http://localhost:10003');
+  assert.strictEqual(resolveSiteBaseUrl({ url: 'https://x.local/' }), 'https://x.local');
+  assert.strictEqual(resolveSiteBaseUrl({ domain: 'x.local' }), 'http://x.local');
+  assert.strictEqual(resolveSiteBaseUrl({ domain: 'localhost', httpPort: 10004 }), 'http://localhost:10004');
+  assert.strictEqual(resolveSiteBaseUrl({ host: 'localhost', ports: { http: [10005] } }), 'http://localhost:10005');
+  assert.strictEqual(resolveSiteBaseUrl({ domain: 'x.local:8443', ssl: true }), 'https://x.local:8443');
+  assert.strictEqual(probeUrl('http://localhost:10003/', '/wp-login.php'), 'http://localhost:10003/wp-login.php');
+
+  // Probe follows the redirect chain to the real page.
+  const server = http.createServer((req, res) => {
+    if (req.url === '/wp-admin/') { res.writeHead(302, { Location: '/wp-login.php?redirect_to=%2Fwp-admin%2F' }); res.end(); }
+    else if (req.url && req.url.startsWith('/wp-login.php')) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>login</html>'); }
+    else { res.writeHead(404); res.end('nope'); }
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const addr = server.address() as { port: number };
+    const result = await probe(`http://127.0.0.1:${addr.port}/wp-admin/`, 'wp-admin');
+    assert.strictEqual(result.status, 200);
+    assert.match(result.body || '', /login/);
+    assert.strictEqual(evaluateHealth([result]).ok, true);
+  } finally {
+    server.close();
+  }
 });

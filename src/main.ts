@@ -7,16 +7,16 @@
  * of crashing Local. Engine logic lives in src/engine (pure, unit-tested).
  */
 import * as fs from 'fs';
-import * as http from 'http';
-import * as https from 'https';
 import * as os from 'os';
 import * as path from 'path';
 import { IPC } from './constants';
+import { probe } from './probe';
 import {
   DEFAULT_SETTINGS, HealthProbe, PluginInfo, PluginRunEntry, SiteSettings,
   SnapshotManifest, UpdateRun, assessPlugin, categorize, classifyJump,
   createManifest, evaluateHealth, generateRunbook, hasHoldFlag,
-  healthProbePaths, orderForUpdate, parsePluginList, snapshotId,
+  healthProbePaths, orderForUpdate, parsePluginList, probeUrl,
+  resolveSiteBaseUrl, snapshotId,
   transition, validateManifest, versionTable,
 } from './engine';
 
@@ -58,10 +58,6 @@ function siteWebRoot(site: AnySite): string {
   if (!root) throw new Error('Could not determine the site web root from Local site data (site.paths.webRoot missing).');
   return root;
 }
-function siteDomain(site: AnySite): string {
-  return (site && (site.domain || site.host || site.name)) || 'localhost';
-}
-
 /** Storage outside the site root: <site>/plugin-update-sandbox/<siteId>/ */
 function storageDir(site: AnySite): string {
   try {
@@ -114,30 +110,13 @@ function debugLogTail(site: AnySite, lines = 200): string {
   } catch { return ''; }
 }
 
-function probe(url: string, label: string): Promise<HealthProbe> {
-  return new Promise((resolve) => {
-    let parsed: URL;
-    try { parsed = new URL(url); } catch { resolve({ label, url, error: 'invalid URL' }); return; }
-    const lib = parsed.protocol === 'https:' ? https : http;
-    const req = lib.get(
-      { hostname: parsed.hostname, port: parsed.port || undefined, path: parsed.pathname + parsed.search, rejectUnauthorized: false, timeout: 15000 },
-      (res) => {
-        let body = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk: string) => { if (body.length < 200000) body += chunk; });
-        res.on('end', () => resolve({ label, url, status: res.statusCode, body }));
-      },
-    );
-    req.on('timeout', () => { req.destroy(); resolve({ label, url, error: 'timeout after 15s' }); });
-    req.on('error', (err: Error) => resolve({ label, url, error: err.message }));
-  });
-}
-
 async function healthCheck(site: AnySite, activeSlugs: string[], baseline?: HealthProbe[], logBefore?: string) {
-  const domain = siteDomain(site);
+  // site.url carries the real scheme/host/port for Local's router mode;
+  // never guess http://domain (localhost-mode + https sites false-fail).
+  const baseUrl = resolveSiteBaseUrl(site || {});
   const probes: HealthProbe[] = [];
   for (const p of healthProbePaths(activeSlugs)) {
-    probes.push(await probe(`http://${domain}${p.path}`, p.label));
+    probes.push(await probe(probeUrl(baseUrl, p.path), p.label));
   }
   return {
     probes,
