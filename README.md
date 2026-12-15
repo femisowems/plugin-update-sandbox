@@ -15,10 +15,12 @@ at a time, health-check after each, and roll back the one that breaks.
 1. **Inventory** — `wp plugin list --format=json`: current/update versions, status,
    auto-update flags, licence/compatibility flags (major jump, non-wordpress.org
    update URI, no downloadable package, PHP/WP requirements).
-2. **Snapshot** — `wp db export` + a copy of `wp-content` (cache/upgrade excluded)
-   + `manifest.json`, stored outside the site root in
+2. **Snapshot** — `wp db export` + compressed `wp-content.tar.gz`
+   (cache/upgrade excluded) + `manifest.json`, stored outside the site root in
    `<site>/plugin-update-sandbox/<siteId>/snapshots/<timestamp>/`.
-   **Updates are refused without a snapshot.**
+   Snapshots get human names ("Dec 15, 3:01 PM — before updates"), optional
+   label/description, and expandable details (plugin count/list, WP version,
+   compressed/raw size, trigger). **Updates are refused without a snapshot.**
 3. **Ordered updates** — patch/minor first, major later (held unless approved);
    ecommerce, then LMS, then page-builder stacks last. One at a time, per-site lock.
    Or update a **single plugin** from its inventory row — same snapshot
@@ -40,39 +42,51 @@ at a time, health-check after each, and roll back the one that breaks.
    chain, final URL, body size, problems, and baseline comparison (previous
    status, ms delta, status-changed / already-broken) — manual checks compare
    against the previous check.
-5. **Auto-rollback** — on health failure, reinstall the exact previous version
-   (`wp plugin install <slug> --version=<prev> --force --skip-plugins --skip-themes`),
-   re-check, and mark the plugin held/rolled-back with the reason.
+5. **Auto-rollback** — before each update the plugin's current files are captured
+   as a saved zip, so rollback reinstalls that exact copy (premium-safe) and
+   only falls back to wordpress.org `--version=<prev>` when no zip exists.
+   Re-checks health and marks the plugin held/rolled-back with the reason.
+   Page fingerprints (title, visible text, structural tags) are compared
+   before/after and noted on the run — a content/layout diff, not pixels.
 6. **Version table + runbook** — old → new, updated/held/rolled-back/failed, and a
    markdown live-replication runbook with rollback points and a
    never-restore-over-live warning.
-7. **Revert / crash mode** — per-plugin revert, whole-site restore to any snapshot
+7. **Profiles, pins, scheduling** — Safe / Cautious / All-approved batch
+   profiles, per-plugin pins (never batch/auto-updated), daily/weekly scheduled
+   dry runs while Local is open (auto-update only if that toggle is on and a
+   snapshot exists), a manual Dry run button, and a staging-bundle export
+   (Local-shaped `app/public` + `app/sql/local.sql` zip + runbook).
+8. **Revert / crash mode** — per-plugin revert, whole-site restore to any snapshot
    (a safety snapshot of the current state is taken first), disable-plugin,
    safe-mode boot (mu-plugin guard that boots with no regular plugins active),
    and a `debug.log` tail viewer in the panel.
 
-## Status (MVP)
+## Status
 
 - ✅ Engine (ordering, version compare, health evaluation, state machine, flags,
-  manifest, runbook) is pure TypeScript and unit-tested, including against a
-  fixture built from a realistic large-site plugin inventory.
+  manifest, runbook, archive, fingerprint, scheduling, profiles) is pure
+  TypeScript and unit-tested (17 tests), including a simulated
+  update/rollback/held loop and archive round-trips.
 - ✅ TypeScript compiles clean; webpack builds `lib/main.js` + `lib/renderer.js`.
 - ✅ Installed and run inside a real Local install: panel renders in Tools,
-  WP-CLI plugin inventory returns, and snapshots are taken successfully.
-- ⚠️ Health checks false-positived on working sites (empty-body reports);
-  a fix is in v0.1.2, pending retest in Local.
-- ⚠️ A full update + auto-rollback cycle on a healthy site is not yet proven
-  end-to-end. Test on a throwaway site first.
-- ⚠️ Premium-plugin rollback currently uses wordpress.org reinstall; capturing a
-  saved premium zip before updating is Phase 2. Licence-blocked plugins are
-  detected and held, never bypassed.
-- ⚠️ Snapshot `wp-content` is a file copy, not a compressed archive; large sites
-  (hundreds of MB) will be slow. Incremental/compressed snapshots are Phase 2/3.
+  WP-CLI plugin inventory returns, snapshots are taken successfully, and
+  **health checks now report OK on a working site** (v0.1.2 redirect/router
+  fix confirmed in Local, with per-route detail in the panel).
+- ✅ v0.2.0: saved premium-zip capture before update + zip-first rollback,
+  compressed `wp-content.tar.gz` snapshots (old copy snapshots still restore),
+  human snapshot names/labels/details, profiles + pins, scheduled/manual dry
+  runs, page-fingerprint diff notes, staging-bundle export.
+- ⚠️ A full update + auto-rollback cycle on a healthy site is still not proven
+  end-to-end in Local (logic is unit-tested; the live run is the remaining
+  proof). Test on a throwaway site first.
+- ⚠️ Fingerprint diff is text/structure, not a pixel screenshot diff (no
+  browser in the add-on). Staging-bundle Local import is modelled on Local
+  exports, not yet proven by an actual import. Scheduled runs only fire while
+  Local is open.
 - ⚠️ DB schema migrations from a bad update may not be undone by file/version
   rollback — whole-snapshot restore is the escalation path (the UI says so).
-- ❌ No visual diff, scheduled dry runs/auto-update scheduling, profiles/pins UI,
-  or staging-zip export yet (later phases). No telemetry, no network calls
-  except health probes to the local site.
+- ❌ No pixel visual diff or incremental snapshots yet. No telemetry, no
+  network calls except health probes to the local site.
 - ⚠️ Local's add-on API docs are stale and the platform is deprioritised, so all
   Local touch points sit behind a defensive adapter (`cradle.wpCli.run(site, [...])`,
   `addIpcAsyncListener`, panel tab modelled on `getflywheel/local-addon-instant-reload`).

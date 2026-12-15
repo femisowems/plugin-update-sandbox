@@ -78,6 +78,8 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
   const [log, setLog] = React.useState('');
   const [health, setHealth] = React.useState<AnyObj>(null);
   const [healthOpen, setHealthOpen] = React.useState(false);
+  const [snapLabel, setSnapLabel] = React.useState('');
+  const [snapDesc, setSnapDesc] = React.useState('');
   const [expandedRoute, setExpandedRoute] = React.useState('');
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState('');
@@ -183,7 +185,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
     if (r.action === 'snapshot') {
       return (
         <button style={{ ...styles.btn, marginTop: 8 }} onClick={async () => {
-          setNotice(null); await call('snapshot', IPC.SNAPSHOT); refresh();
+          setNotice(null); await call('snapshot', IPC.SNAPSHOT, snapLabel || undefined, { description: snapDesc || undefined, trigger: 'before-updates' }); setSnapLabel(''); setSnapDesc(''); refresh();
         }}>Take snapshot now</button>
       );
     }
@@ -278,7 +280,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
         {guardedButton({ label: 'Refresh inventory', reasons: busyReasons, noticeTitle: 'Refresh inventory is greyed out', onClick: refresh })}
         {guardedButton({
           label: 'Take snapshot', reasons: busyReasons, noticeTitle: 'Take snapshot is greyed out',
-          onClick: async () => { await call('snapshot', IPC.SNAPSHOT); refresh(); },
+          onClick: async () => { await call('snapshot', IPC.SNAPSHOT, snapLabel || undefined, { description: snapDesc || undefined, trigger: 'before-updates' }); setSnapLabel(''); setSnapDesc(''); refresh(); },
         })}
         {guardedButton({
           label: `Update safe only (${safeSlugs.length})`, style: styles.btn,
@@ -317,7 +319,41 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           label: 'Health check', reasons: busyReasons, noticeTitle: 'Health check is greyed out',
           onClick: async () => { const h = await call('health', IPC.HEALTH); if (h) { setHealth(h); setHealthOpen(!h.result.ok); } },
         })}
+        <div style={{ marginTop: 10 }}>
+          <input placeholder="Snapshot label (e.g. before updates)" value={snapLabel}
+            onChange={(e) => setSnapLabel(e.target.value)} style={{ marginRight: 8 }} />
+          <input placeholder="Description (optional)" value={snapDesc}
+            onChange={(e) => setSnapDesc(e.target.value)} style={{ minWidth: 260 }} />
+        </div>
+        {guardedButton({
+          label: 'Dry run (check only)', reasons: busyReasons, noticeTitle: 'Dry run is greyed out',
+          onClick: async () => { const r = await call('dry-run', IPC.DRY_RUN); if (r) logActivity(`Dry run: ${r.summary}`); },
+        })}
+        {guardedButton({
+          label: 'Export staging bundle', reasons: busyReasons, noticeTitle: 'Export staging is greyed out',
+          onClick: async () => { const r = await call('export-staging', IPC.EXPORT_STAGING); if (r) logActivity(`Staging bundle: ${r.file}`); },
+        })}
         <div style={{ marginTop: 12 }}>
+          <label style={styles.label}>Profile{' '}
+            <select value={settings.profile || 'cautious'} onChange={async (e) => {
+              const r = await call('settings', IPC.SAVE_SETTINGS, { profile: e.target.value });
+              if (r && r.settings) setSettings(r.settings);
+            }}>
+              <option value="safe">Safe only</option>
+              <option value="cautious">Cautious (active, majors gated)</option>
+              <option value="all-approved">All approved</option>
+            </select>
+          </label>
+          <label style={styles.label}>Schedule{' '}
+            <select value={settings.schedule || 'off'} onChange={async (e) => {
+              const r = await call('settings', IPC.SAVE_SETTINGS, { schedule: e.target.value });
+              if (r && r.settings) setSettings(r.settings);
+            }}>
+              <option value="off">Off</option>
+              <option value="daily">Daily dry run</option>
+              <option value="weekly">Weekly dry run</option>
+            </select>
+          </label>
           <label style={styles.label}>
             <input type="checkbox" checked={!!settings.autoUpdateEnabled} onChange={async (e) => {
               const r = await call('auto-update', IPC.SET_AUTO_UPDATE, e.target.checked);
@@ -512,6 +548,15 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                     <input type="checkbox" checked={!!p.autoUpdate} onChange={async (e) => {
                       await call('plugin-auto-update', IPC.SET_AUTO_UPDATE, e.target.checked, p.slug); refresh();
                     }} />
+                    <label style={{ display: 'block', fontSize: 11 }} title="Pinned plugins are never updated by batch/auto runs">
+                      <input type="checkbox" checked={(settings.pinnedSlugs || []).includes(p.slug)} onChange={async (e) => {
+                        const pinned = e.target.checked
+                          ? [...(settings.pinnedSlugs || []), p.slug]
+                          : (settings.pinnedSlugs || []).filter((x: string) => x !== p.slug);
+                        const r = await call('settings', IPC.SAVE_SETTINGS, { pinnedSlugs: pinned });
+                        if (r && r.settings) setSettings(r.settings);
+                      }} /> Pin
+                    </label>
                   </td>
                   <td style={styles.td}>
                     {p.updateAvailable ? guardedButton({
@@ -597,18 +642,33 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
         <h3 style={styles.cardTitle}>Snapshot history</h3>
         {snapshots.length ? (
           <table style={styles.table}>
-            <thead><tr><th style={styles.th}>Snapshot</th><th style={styles.th}>Taken</th><th style={styles.th}>Files</th><th style={styles.th}>Label</th><th style={styles.th} /></tr></thead>
+            <thead><tr><th style={styles.th}>Snapshot</th><th style={styles.th}>Details</th><th style={styles.th} /></tr></thead>
             <tbody>
               {snapshots.map((s) => (
                 <tr key={s.id}>
-                  <td style={styles.td}>{s.id}</td><td style={styles.td}>{s.createdAt}</td>
-                  <td style={styles.td}>{s.fileCount}</td><td style={styles.td}>{s.label || ''}</td>
+                  <td style={styles.td}>
+                    <strong title={`${s.id} · ${s.createdAt}`}>{s.displayName || s.id}</strong>
+                    {s.description ? <div style={styles.slug}>{s.description}</div> : null}
+                    <div style={styles.slug}>{s.id}</div>
+                  </td>
+                  <td style={styles.td}>
+                    <details>
+                      <summary style={{ cursor: 'pointer' }}>{(s.plugins || []).length} plugins · {s.fileCount} files</summary>
+                      <div style={{ fontSize: 12, marginTop: 6 }}>
+                        Taken: {new Date(s.createdAt).toLocaleString()}<br />
+                        Trigger: {s.trigger || 'manual'}{s.label ? ` · Label: ${s.label}` : ''}<br />
+                        WordPress: {s.wpVersion || 'unknown'}<br />
+                        Size: {s.archiveBytes ? `${(s.archiveBytes / 1048576).toFixed(1)} MB compressed (${(s.totalBytes / 1048576).toFixed(1)} MB raw)` : `${(s.totalBytes / 1048576).toFixed(1)} MB`}<br />
+                        Plugins: {(s.plugins || []).map((pl: AnyObj) => `${pl.slug} ${pl.version}`).join(', ')}
+                      </div>
+                    </details>
+                  </td>
                   <td style={styles.td}>
                     {guardedButton({
                       label: 'Restore site', reasons: busyReasons,
                       noticeTitle: 'Restore site is greyed out',
                       onClick: async () => {
-                        if (window.confirm(`Restore whole site to snapshot ${s.id}? A safety snapshot of the current state is taken first.`)) {
+                        if (window.confirm(`Restore whole site to snapshot ${s.displayName || s.id}? A safety snapshot of the current state is taken first.`)) {
                           await call('revert-site', IPC.REVERT_SITE, s.id, true); refresh();
                         }
                       },

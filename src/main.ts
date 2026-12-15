@@ -9,6 +9,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import * as zlib from 'zlib';
 import { IPC } from './constants';
 import { probe } from './probe';
 import {
@@ -19,6 +20,9 @@ import {
   stripProbeBody,
   resolveSiteBaseUrl, snapshotId,
   transition, validateManifest, versionTable,
+  ArchiveEntry, createTar, createZip, parseTar, isSafeArchivePath,
+  diffFingerprints, dryRunReport, fingerprintPage, profileAllows,
+  rollbackSource, savedZipName, scheduleDue,
 } from './engine';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -101,6 +105,56 @@ function copyTree(src: string, dest: string): { fileCount: number; totalBytes: n
     // Symlinks are skipped deliberately: copying through them can escape the site.
   }
   return { fileCount, totalBytes };
+}
+
+function collectFiles(src: string, base = ''): ArchiveEntry[] {
+  const out: ArchiveEntry[] = [];
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (COPY_EXCLUDES.has(entry.name)) continue;
+    const from = path.join(src, entry.name); const rel = base ? `${base}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...collectFiles(from, rel));
+    else if (entry.isFile()) out.push({ name: rel, data: fs.readFileSync(from), mtime: Math.floor(fs.statSync(from).mtimeMs / 1000) });
+  }
+  return out;
+}
+function writeTarGz(file: string, entries: ArchiveEntry[]): number {
+  const gz = zlib.gzipSync(Buffer.from(createTar(entries)), { level: 6 });
+  fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, gz);
+  return gz.length;
+}
+function extractTarGz(file: string, dest: string): number {
+  const entries = parseTar(new Uint8Array(zlib.gunzipSync(fs.readFileSync(file))));
+  let n = 0;
+  for (const e of entries) {
+    if (!isSafeArchivePath(e.name)) continue;
+    const to = path.join(dest, e.name);
+    fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, e.data); n++;
+  }
+  return n;
+}
+/** Capture a plugin's current files as an installable zip BEFORE updating,
+ * so rollback works for premium plugins absent from wordpress.org. */
+function capturePluginZip(site: AnySite, slug: string, version: string): string | undefined {
+  try {
+    const pluginsDir = path.join(siteWebRoot(site), 'wp-content', 'plugins');
+    const dir = path.join(pluginsDir, slug);
+    const single = path.join(pluginsDir, `${slug}.php`);
+    let entries: ArchiveEntry[] = [];
+    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+      entries = collectFiles(dir, slug);
+    } else if (fs.existsSync(single)) {
+      entries = [{ name: `${slug}.php`, data: fs.readFileSync(single) }];
+    }
+    if (!entries.length) return undefined;
+    const file = path.join(storageDir(site), 'plugin-zips', savedZipName(slug, version));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, createZip(entries));
+    return file;
+  } catch { return undefined; }
+}
+function findSavedZip(site: AnySite, slug: string, version: string): string | undefined {
+  const file = path.join(storageDir(site), 'plugin-zips', savedZipName(slug, version));
+  return fs.existsSync(file) ? file : undefined;
 }
 
 function debugLogTail(site: AnySite, lines = 200): string {
@@ -188,7 +242,7 @@ export default function main(context?: any): void {
       .filter((m): m is SnapshotManifest => !!m && validateManifest(m).ok);
   };
 
-  const takeSnapshot = async (site: AnySite, label?: string): Promise<SnapshotManifest> => {
+  const takeSnapshot = async (site: AnySite, label?: string, opts: { description?: string; trigger?: string } = {}): Promise<SnapshotManifest> => {
     const plugins = await inventory(site);
     const id = snapshotId();
     const dir = path.join(storageDir(site), 'snapshots', id);
@@ -197,13 +251,20 @@ export default function main(context?: any): void {
     await wpCli.run(site, ['db', 'export', dbFile]);
     const wpContent = path.join(siteWebRoot(site), 'wp-content');
     const wpContentDir = path.join(dir, 'wp-content');
-    const { fileCount, totalBytes } = fs.existsSync(wpContent)
-      ? copyTree(wpContent, wpContentDir) : { fileCount: 0, totalBytes: 0 };
+    const archiveFile = path.join(dir, 'wp-content.tar.gz');
+    let fileCount = 0; let totalBytes = 0; let archiveBytes: number | undefined;
+    if (fs.existsSync(wpContent)) {
+      const entries = collectFiles(wpContent);
+      fileCount = entries.length;
+      totalBytes = entries.reduce((n, e) => n + e.data.length, 0);
+      archiveBytes = writeTarGz(archiveFile, entries);
+    }
     let wpVersion: string | undefined;
     try { wpVersion = (await wpCli.run(site, ['core', 'version'])).trim() || undefined; } catch { /* optional */ }
     const manifest = { ...createManifest({
-      siteId: String(site.id), siteName: site.name, label, dbFile, wpContentDir,
+      siteId: String(site.id), siteName: site.name, label, description: opts.description, trigger: opts.trigger, dbFile, wpContentDir,
       fileCount, totalBytes, plugins, wpVersion,
+      archiveFile: archiveBytes ? archiveFile : undefined, archiveBytes,
     }), id };
     writeJson(path.join(dir, 'manifest.json'), manifest);
     return manifest;
@@ -211,6 +272,10 @@ export default function main(context?: any): void {
 
   const revertPlugin = async (site: AnySite, slug: string, version: string): Promise<string> => {
     if (!slug || !version) throw new Error('revert-plugin needs a slug and an exact previous version.');
+    const src = rollbackSource(findSavedZip(site, slug, version), slug, version);
+    if (src.kind === 'saved-zip') {
+      return wpCli.run(site, ['plugin', 'install', src.path, '--force', '--skip-plugins', '--skip-themes']);
+    }
     return wpCli.run(site, ['plugin', 'install', slug, `--version=${version}`, '--force', '--skip-plugins', '--skip-themes']);
   };
 
@@ -236,7 +301,7 @@ export default function main(context?: any): void {
       if (!ordered.length) throw new Error('None of the selected plugins has an update available. Refresh inventory.');
     } else if (opts.safeOnly) {
       ordered = orderForUpdate(plugins, { excludedSlugs: settings.excludedSlugs })
-        .filter((p) => isSafeUpdate(p));
+        .filter((p) => isSafeUpdate(p) && !settings.pinnedSlugs.includes(p.slug));
       if (!ordered.length) throw new Error('No safe updates right now (patch/minor, no holds, non-critical stack).');
     } else if (opts.onlySlug) {
       const target = plugins.find((p) => p.slug === opts.onlySlug);
@@ -246,8 +311,8 @@ export default function main(context?: any): void {
     } else {
       ordered = orderForUpdate(plugins, {
         includeInactive: !!opts.includeInactive,
-        excludedSlugs: [...settings.excludedSlugs, ...(opts.excludeSlugs || [])],
-      });
+        excludedSlugs: [...settings.excludedSlugs, ...settings.pinnedSlugs, ...(opts.excludeSlugs || [])],
+      }).filter((pl) => profileAllows(opts.profile || settings.profile, pl, settings.pinnedSlugs));
     }
     const approveMajor = opts.approveMajor !== undefined ? !!opts.approveMajor : settings.approveMajor;
 
@@ -261,7 +326,9 @@ export default function main(context?: any): void {
       })),
     };
 
-    const baseline = (await healthCheck(site, activeSlugs)).probes;
+    const baselineCheck = await healthCheck(site, activeSlugs);
+    const baseline = baselineCheck.probes;
+    const baselineFingerprints = baseline.map((pr) => fingerprintPage(pr.body || ''));
 
     for (let i = 0; i < run.entries.length; i++) {
       let entry = run.entries[i];
@@ -273,6 +340,8 @@ export default function main(context?: any): void {
         continue;
       }
       entry = transition(entry, 'updating');
+      // Premium-safe rollback: capture current plugin files before touching it.
+      entry = { ...entry, savedZip: capturePluginZip(site, entry.slug, entry.fromVersion) };
       run.entries[i] = entry;
       const logBefore = debugLogTail(site);
       try {
@@ -284,9 +353,13 @@ export default function main(context?: any): void {
       }
       entry = transition(entry, 'checking');
       run.entries[i] = entry;
-      const { result } = await healthCheck(site, activeSlugs, baseline, logBefore);
+      const post = await healthCheck(site, activeSlugs, baseline, logBefore);
+      const result = post.result;
+      const fingerprintNotes = post.probes.flatMap((pr, idx) =>
+        diffFingerprints(baselineFingerprints[idx], fingerprintPage(pr.body || '')).notes
+          .map((n) => `${pr.label}: ${n}`));
       if (result.ok) {
-        run.entries[i] = { ...transition(entry, 'updated'), healthFailures: [] };
+        run.entries[i] = { ...transition(entry, 'updated'), healthFailures: [], fingerprintNotes };
       } else {
         // Auto-rollback the one that broke, then re-check.
         let rollbackNote = '';
@@ -301,7 +374,7 @@ export default function main(context?: any): void {
         }
         run.entries[i] = {
           ...transition(entry, 'rolled-back', `Health check failed after update. ${rollbackNote}`),
-          healthFailures: result.failures,
+          healthFailures: result.failures, fingerprintNotes,
         };
         void plugin;
       }
@@ -343,10 +416,14 @@ export default function main(context?: any): void {
     const snapshot = listSnapshots(site).find((s) => s.id === snapshotIdArg);
     if (!snapshot) throw new Error(`Snapshot ${snapshotIdArg} not found for this site.`);
     // Preserve the current state first so revert itself is reversible.
-    const safety = await takeSnapshot(site, `pre-revert safety copy before restoring ${snapshot.id}`);
+    const safety = await takeSnapshot(site, undefined, { trigger: 'pre-revert-safety', description: `Safety copy before restoring ${snapshot.displayName || snapshot.id}` });
     await wpCli.run(site, ['db', 'import', snapshot.dbFile]);
     const wpContent = path.join(siteWebRoot(site), 'wp-content');
-    if (fs.existsSync(snapshot.wpContentDir)) {
+    if (snapshot.archiveFile && fs.existsSync(snapshot.archiveFile)) {
+      const aside = `${wpContent}.pre-revert-${snapshotId()}`;
+      if (fs.existsSync(wpContent)) fs.renameSync(wpContent, aside);
+      extractTarGz(snapshot.archiveFile, wpContent);
+    } else if (fs.existsSync(snapshot.wpContentDir)) {
       const aside = `${wpContent}.pre-revert-${snapshotId()}`;
       if (fs.existsSync(wpContent)) fs.renameSync(wpContent, aside);
       copyTree(snapshot.wpContentDir, wpContent);
@@ -370,9 +447,9 @@ export default function main(context?: any): void {
         settings: loadSettings(site),
       };
     },
-    [IPC.SNAPSHOT]: async (siteId: string, label?: string) => {
+    [IPC.SNAPSHOT]: async (siteId: string, label?: string, opts?: any) => {
       const site = getSite(siteId);
-      return withSiteLock(siteId, () => takeSnapshot(site, label));
+      return withSiteLock(siteId, () => takeSnapshot(site, label, opts || {}));
     },
     [IPC.SNAPSHOTS]: async (siteId: string) => listSnapshots(getSite(siteId)),
     [IPC.RUN_UPDATES]: async (siteId: string, opts?: any) => {
@@ -434,6 +511,52 @@ export default function main(context?: any): void {
       fs.writeFileSync(file, markdown);
       return { file, markdown };
     },
+    [IPC.DRY_RUN]: async (siteId: string) => {
+      const site = getSite(siteId); const settings = loadSettings(site);
+      const plugins = await inventory(site);
+      const held = plugins.filter((pl) => assessPlugin(pl).some((f) => f.severity === 'hold'
+        && !(f.code === 'major-jump' && settings.approveMajor))).map((pl) => pl.slug);
+      const report = dryRunReport(plugins, settings.pinnedSlugs, held);
+      writeJson(path.join(storageDir(site), 'dry-runs', `${snapshotId()}.json`), report);
+      return report;
+    },
+    [IPC.SAVE_SETTINGS]: async (siteId: string, patch: any) => {
+      const site = getSite(siteId); const cur = loadSettings(site);
+      const next = { ...cur,
+        profile: ['safe', 'cautious', 'all-approved'].includes(patch?.profile) ? patch.profile : cur.profile,
+        schedule: ['off', 'daily', 'weekly'].includes(patch?.schedule) ? patch.schedule : cur.schedule,
+        pinnedSlugs: Array.isArray(patch?.pinnedSlugs) ? patch.pinnedSlugs.map(String) : cur.pinnedSlugs,
+        approveMajor: patch?.approveMajor !== undefined ? !!patch.approveMajor : cur.approveMajor,
+        autoUpdateEnabled: patch?.autoUpdateEnabled !== undefined ? !!patch.autoUpdateEnabled : cur.autoUpdateEnabled,
+      };
+      return { settings: saveSettings(site, next) };
+    },
+    [IPC.EXPORT_STAGING]: async (siteId: string, snapId?: string) => {
+      const site = getSite(siteId);
+      const snapshot = snapId ? listSnapshots(site).find((x) => x.id === snapId) : listSnapshots(site)[0];
+      if (!snapshot) throw new Error('No snapshot to export. Take a snapshot first.');
+      // Local-import-shaped bundle: app/public (web root) + app/sql/local.sql.
+      // Import compatibility is modelled on Local exports, not yet proven.
+      const webRoot = siteWebRoot(site);
+      const entries: ArchiveEntry[] = collectFiles(webRoot, 'app/public')
+        .filter((e) => !e.name.includes('/wp-content/cache/'));
+      if (fs.existsSync(snapshot.dbFile)) {
+        entries.push({ name: 'app/sql/local.sql', data: fs.readFileSync(snapshot.dbFile) });
+      }
+      entries.push({ name: 'local-site.json', data: Buffer.from(JSON.stringify({
+        name: site.name || 'staging-site', domain: site.domain, snapshotId: snapshot.id,
+        exportedBy: 'plugin-update-sandbox', exportedAt: new Date().toISOString(),
+      }, null, 2)) });
+      const run = lastRun(site);
+      if (run) entries.push({ name: 'RUNBOOK.md', data: Buffer.from(generateRunbook(run)) });
+      entries.push({ name: 'README-STAGING.md', data: Buffer.from(
+        '# Staging export\n\nImport into Local as a NEW site (never restore over live). ' +
+        'If Local rejects the bundle, unzip and use app/public + app/sql/local.sql manually.\n') });
+      const file = path.join(storageDir(site), 'exports', `staging-${snapshot.id}.zip`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, createZip(entries));
+      return { file, bytes: fs.statSync(file).size, snapshotId: snapshot.id, fileCount: entries.length };
+    },
     [IPC.LAST_RUN]: async (siteId: string) => lastRun(getSite(siteId)),
   };
 
@@ -447,6 +570,30 @@ export default function main(context?: any): void {
       }
     });
   }
+  // Scheduled dry runs / auto-update: hourly check while Local is open.
+  // Only sites already in Local site data; auto-run requires the sandbox
+  // auto-update toggle AND a snapshot (runUpdates enforces both holds).
+  const scheduledTick = async () => {
+    try {
+      const sites = cradle.siteData && cradle.siteData.getSites ? cradle.siteData.getSites() : {};
+      for (const site of Object.values(sites || {}) as AnySite[]) {
+        const settings = loadSettings(site);
+        if (!scheduleDue(settings.schedule, settings.lastScheduledAt)) continue;
+        await withSiteLock(String(site.id), async () => {
+          const plugins = await inventory(site).catch(() => [] as PluginInfo[]);
+          if (!plugins.length) return; // site stopped; retry next tick
+          const held = plugins.filter((pl) => assessPlugin(pl).some((f) => f.severity === 'hold')).map((pl) => pl.slug);
+          writeJson(path.join(storageDir(site), 'dry-runs', `${snapshotId()}.json`),
+            dryRunReport(plugins, settings.pinnedSlugs, held));
+          saveSettings(site, { ...settings, lastScheduledAt: new Date().toISOString() });
+          if (settings.autoUpdateEnabled && listSnapshots(site).length) {
+            await runUpdates(site, { safeOnly: settings.profile === 'safe' });
+          }
+        }).catch(() => undefined);
+      }
+    } catch { /* scheduler must never crash Local */ }
+  };
+  setInterval(() => { void scheduledTick(); }, 3600e3);
   void context;
   void hasHoldFlag;
 }

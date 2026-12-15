@@ -1,7 +1,7 @@
 {
   "name": "plugin-update-sandbox",
   "productName": "Plugin Update Sandbox",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "author": "StarterDev",
   "description": "Snapshot-first, one-by-one WordPress plugin updates for Local, with health checks, auto-rollback, revert/crash recovery and a live-replication runbook. Plugins only, no AI.",
   "keywords": [
