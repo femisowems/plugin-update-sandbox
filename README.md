@@ -21,6 +21,8 @@ at a time, health-check after each, and roll back the one that breaks.
    **Updates are refused without a snapshot.**
 3. **Ordered updates** — patch/minor first, major later (held unless approved);
    ecommerce, then LMS, then page-builder stacks last. One at a time, per-site lock.
+   Or update a **single plugin** from its inventory row — same snapshot
+   requirement, health check, auto-rollback, and major-jump approval.
 4. **Health check after each** — home, wp-login, wp-admin, plus shop/cart/checkout
    (WooCommerce) and courses (LearnDash): HTTP status, fatal-string scan, empty-body
    (white screen) detection, and a `debug.log` diff. Compared against a pre-run

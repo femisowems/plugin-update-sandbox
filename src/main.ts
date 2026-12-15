@@ -199,10 +199,21 @@ export default function main(context?: any): void {
     }
     const plugins = await inventory(site);
     const activeSlugs = plugins.filter((p) => p.status === 'active').map((p) => p.slug);
-    const ordered = orderForUpdate(plugins, {
-      includeInactive: !!opts.includeInactive,
-      excludedSlugs: [...settings.excludedSlugs, ...(opts.excludeSlugs || [])],
-    });
+    // Individual update: explicit per-plugin request bypasses ordering and
+    // exclusion lists, but NOT snapshot, health, rollback, or hold flags
+    // (major-jump still needs approval; licence holds still hold).
+    let ordered: PluginInfo[];
+    if (opts.onlySlug) {
+      const target = plugins.find((p) => p.slug === opts.onlySlug);
+      if (!target) throw new Error(`Plugin ${opts.onlySlug} not found on this site. Refresh inventory.`);
+      if (!target.updateAvailable) throw new Error(`${opts.onlySlug} has no update available (current ${target.version}).`);
+      ordered = [target];
+    } else {
+      ordered = orderForUpdate(plugins, {
+        includeInactive: !!opts.includeInactive,
+        excludedSlugs: [...settings.excludedSlugs, ...(opts.excludeSlugs || [])],
+      });
+    }
     const approveMajor = opts.approveMajor !== undefined ? !!opts.approveMajor : settings.approveMajor;
 
     const run: UpdateRun = {
@@ -328,6 +339,11 @@ export default function main(context?: any): void {
     [IPC.RUN_UPDATES]: async (siteId: string, opts?: any) => {
       const site = getSite(siteId);
       return withSiteLock(siteId, () => runUpdates(site, opts || {}));
+    },
+    [IPC.UPDATE_PLUGIN]: async (siteId: string, slug: string, opts?: any) => {
+      const site = getSite(siteId);
+      if (!slug) throw new Error('update-plugin needs a slug.');
+      return withSiteLock(siteId, () => runUpdates(site, { ...(opts || {}), onlySlug: slug }));
     },
     [IPC.REVERT_PLUGIN]: async (siteId: string, slug: string, version: string) => {
       const site = getSite(siteId);

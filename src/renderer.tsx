@@ -178,7 +178,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           <table style={styles.table}>
             <thead><tr>
               <th style={styles.th}>Plugin</th><th style={styles.th}>Current</th><th style={styles.th}>Update</th>
-              <th style={styles.th}>Status</th><th style={styles.th}>Flags</th><th style={styles.th}>Auto-update</th>
+              <th style={styles.th}>Status</th><th style={styles.th}>Flags</th><th style={styles.th}>Auto-update</th><th style={styles.th}>Action</th>
             </tr></thead>
             <tbody>
               {plugins.map((p) => (
@@ -194,6 +194,28 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                     <input type="checkbox" checked={!!p.autoUpdate} onChange={async (e) => {
                       await call('plugin-auto-update', IPC.SET_AUTO_UPDATE, e.target.checked, p.slug); refresh();
                     }} />
+                  </td>
+                  <td style={styles.td}>
+                    {p.updateAvailable ? (() => {
+                      const majorHeld = (p.flags || []).some((f: AnyObj) => f.code === 'major-jump') && !settings.approveMajor;
+                      const licenceHeld = (p.flags || []).some((f: AnyObj) => f.severity === 'hold' && f.code !== 'major-jump');
+                      const blocked = !snapshots.length || majorHeld || licenceHeld;
+                      const title = !snapshots.length
+                        ? 'Take a snapshot first — updates are refused without one'
+                        : majorHeld ? 'Major jump held — tick “Approve major jumps” to allow'
+                        : licenceHeld ? 'Held: licence/no update package'
+                        : `Update ${p.slug} ${p.version} → ${p.updateVersion} with health check + auto-rollback`;
+                      return (
+                        <button style={{ ...styles.btnGhost, opacity: blocked ? 0.5 : 1 }} disabled={!!busy || blocked} title={title}
+                          onClick={async () => {
+                            const result = await call(`update-${p.slug}`, IPC.UPDATE_PLUGIN, p.slug, { approveMajor: settings.approveMajor });
+                            if (result) setRun(result.run);
+                            refresh();
+                          }}>
+                          {busy === `update-${p.slug}` ? 'Updating…' : `Update to ${p.updateVersion}`}
+                        </button>
+                      );
+                    })() : <span style={styles.muted}>Up to date</span>}
                   </td>
                 </tr>
               ))}

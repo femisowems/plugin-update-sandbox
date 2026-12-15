@@ -3,6 +3,7 @@ export const IPC = {
   SNAPSHOT: 'plugin-update-sandbox:snapshot',
   SNAPSHOTS: 'plugin-update-sandbox:snapshots',
   RUN_UPDATES: 'plugin-update-sandbox:run-updates',
+  UPDATE_PLUGIN: 'plugin-update-sandbox:update-plugin',
   REVERT_PLUGIN: 'plugin-update-sandbox:revert-plugin',
   REVERT_SITE: 'plugin-update-sandbox:revert-site',
   DISABLE_PLUGIN: 'plugin-update-sandbox:disable-plugin',
