@@ -1,5 +1,8 @@
 # Release notes
 
+## 0.2.4
+- Package metadata restructured to exactly mirror the Notes add-on setup (field order, `keywords: ["local-addon"]`, one-line description, slug/repository/bugs/license/engines, bundledDependencies) adapted for Plugin Update Sandbox, to test whether Local's Overview/Release-notes tabs key off that structure. Rich overview copy remains in README/library listing.
+
 ## 0.2.3
 - Animated rollback-arrow icon (SMIL; static logo fallback where animation is stripped) — the one graphic Local's install-from-disk detail page can show, since that page renders only `icon`/`bgColor`/`description`/links from `package.json`, not README graphics.
 - Screenshots, animated walkthrough GIF and banner now bundled in the package; library-listing copy made submission-ready with absolute image URLs for the Local Add-on Library (Notes/Xdebug-style Overview tabs are marketplace-side and appear only after library acceptance).
