@@ -9,3 +9,5 @@ export * from './inventory';
 export * from './runbook';
 export * from './selection';
 export * from './blocked';
+export * from './archive';
+export * from './extras';

@@ -14,4 +14,7 @@ export const IPC = {
   SET_AUTO_UPDATE: 'plugin-update-sandbox:set-auto-update',
   EXPORT_RUNBOOK: 'plugin-update-sandbox:export-runbook',
   LAST_RUN: 'plugin-update-sandbox:last-run',
+  DRY_RUN: 'plugin-update-sandbox:dry-run',
+  EXPORT_STAGING: 'plugin-update-sandbox:export-staging',
+  SAVE_SETTINGS: 'plugin-update-sandbox:save-settings',
 } as const;

@@ -46,6 +46,8 @@ export interface PluginRunEntry {
   state: PluginRunState;
   reason?: string;
   healthFailures?: string[];
+  savedZip?: string;
+  fingerprintNotes?: string[];
   startedAt?: string;
   finishedAt?: string;
 }
@@ -116,8 +118,15 @@ export interface SnapshotManifest {
   siteName?: string;
   createdAt: string;
   label?: string;
+  description?: string;
+  /** Human name, e.g. "Dec 15, 3:01 PM — before updates". */
+  displayName?: string;
+  trigger?: 'manual' | 'before-updates' | 'pre-revert-safety' | 'scheduled' | string;
   dbFile: string;
   wpContentDir: string;
+  /** Compressed wp-content archive (wp-content.tar.gz); preferred over wpContentDir copy. */
+  archiveFile?: string;
+  archiveBytes?: number;
   fileCount: number;
   totalBytes: number;
   plugins: Array<Pick<PluginInfo, 'slug' | 'version' | 'status'>>;
@@ -131,9 +140,17 @@ export interface SiteSettings {
   approveMajor: boolean;
   excludedSlugs: string[];
   safeMode: boolean;
+  /** Update profile for batch runs. */
+  profile: 'safe' | 'cautious' | 'all-approved';
+  /** Pinned plugins: never updated by batch/auto runs. */
+  pinnedSlugs: string[];
+  /** Scheduled dry runs (and auto-update if enabled). */
+  schedule: 'off' | 'daily' | 'weekly';
+  lastScheduledAt?: string;
   updatedAt?: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   autoUpdateEnabled: false, approveMajor: false, excludedSlugs: [], safeMode: false,
+  profile: 'cautious', pinnedSlugs: [], schedule: 'off',
 };

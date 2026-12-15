@@ -5,20 +5,31 @@ export function snapshotId(date = new Date()): string {
   return date.toISOString().replace(/:/g, '-').replace(/\..*$/, '');
 }
 
+export function snapshotDisplayName(date: Date, label?: string, trigger?: string): string {
+  const when = date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const why = label || (trigger === 'before-updates' ? 'before updates'
+    : trigger === 'pre-revert-safety' ? 'safety copy before restore'
+    : trigger === 'scheduled' ? 'scheduled' : 'manual snapshot');
+  return `${when} — ${why}`;
+}
+
 export function createManifest(input: {
-  siteId: string; siteName?: string; label?: string; createdAt?: Date;
+  siteId: string; siteName?: string; label?: string; description?: string; trigger?: string; createdAt?: Date;
   dbFile: string; wpContentDir: string; fileCount: number; totalBytes: number;
-  plugins: PluginInfo[]; wpVersion?: string; phpVersion?: string;
+  plugins: PluginInfo[]; wpVersion?: string; phpVersion?: string; archiveFile?: string; archiveBytes?: number;
 }): SnapshotManifest {
   const createdAt = input.createdAt || new Date();
   return {
     id: snapshotId(createdAt),
     siteId: input.siteId, siteName: input.siteName, label: input.label,
+    description: input.description, trigger: input.trigger || 'manual',
+    displayName: snapshotDisplayName(createdAt, input.label, input.trigger),
     createdAt: createdAt.toISOString(),
     dbFile: input.dbFile, wpContentDir: input.wpContentDir,
     fileCount: input.fileCount, totalBytes: input.totalBytes,
     plugins: input.plugins.map((p) => ({ slug: p.slug, version: p.version, status: p.status })),
     wpVersion: input.wpVersion, phpVersion: input.phpVersion,
+    archiveFile: input.archiveFile, archiveBytes: input.archiveBytes,
   };
 }
 
