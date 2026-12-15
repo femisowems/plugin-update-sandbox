@@ -10,6 +10,8 @@ runbook. By StarterDev. Plugins only — no AI layer, by design.
 
 *Generic demo screenshot — no real site data.*
 
+**Download:** [latest release](https://github.com/femisowems/plugin-update-sandbox/releases/latest) — install the `.tgz` via Local → Add-ons → Installed → Install from disk (do not unzip).
+
 Plugin updates can break a site in ways that only show up after the fact — a
 page-builder update that fatals an LMS widget, premium plugins that can't
 update without a licence, a white screen with no obvious culprit. This add-on
