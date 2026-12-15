@@ -1,11 +1,11 @@
 {
   "name": "plugin-update-sandbox",
   "productName": "Plugin Update Sandbox",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "StarterDev",
   "description": "Snapshot-first, one-by-one WordPress plugin updates for Local, with health checks, auto-rollback, revert/crash recovery and a live-replication runbook. Plugins only, no AI.",
   "keywords": ["local-addon", "wordpress", "plugin-updates", "rollback"],
-  "bgColor": "#51bb7b",
+  "bgColor": "#0b5d38",
   "icon": "icon.svg",
   "slug": "plugin-update-sandbox",
   "renderer": "lib/renderer.js",
