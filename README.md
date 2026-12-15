@@ -18,12 +18,19 @@ update without a licence, a white screen with no obvious culprit. This add-on
 makes the careful manual process automatic: snapshot first, update one plugin
 at a time, health-check after each, and roll back the one that breaks.
 
-## Quick start
+## Getting started
 
-1. Start a site in Local and open **Tools → Update Sandbox**.
-2. **Refresh inventory**, then **Take snapshot** — updates stay blocked until a snapshot exists.
-3. Run **Update safe only**, update selected plugins, or update one plugin from its row.
-4. Review the version table; revert a plugin or restore the snapshot if anything looks wrong.
+![Annotated Plugin Update Sandbox panel with numbered steps](docs/screenshot-annotated.svg)
+
+![Animated walkthrough](docs/walkthrough-animated.svg)
+
+1. **Install** — download the `.tgz` from the [latest release](https://github.com/femisowems/plugin-update-sandbox/releases/latest) (do not unzip); in Local go to **Add-ons → Installed → Install from disk**, select it, and toggle **Plugin Update Sandbox** on.
+2. **Open the panel** — start a site in Local and open **Tools → Update Sandbox**, then **Refresh inventory**.
+3. **① Take a snapshot** — updates stay blocked until a compressed snapshot exists. Give it a label like “before updates” if you like.
+4. **② Update** — run **Update safe only**, tick plugins and **Update selected**, update **all one-by-one**, or update a single plugin from its row. Major jumps need **Approve major jumps** ticked first.
+5. **③ Review holds** — major-jump, licence and critical-stack notes explain what is held and why; click a greyed-out button and it tells you what to do.
+6. **④ Verify** — check **Health: OK**, open route details if anything fails, and review the version table. Revert a plugin or restore the snapshot if anything looks wrong.
+7. **Ship it** — export the staging bundle / live-replication runbook and repeat the verified updates on live, after a fresh live backup. Never restore the local snapshot over a live site.
 
 ## What it does
 

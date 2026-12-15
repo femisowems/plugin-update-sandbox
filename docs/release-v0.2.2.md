@@ -2,7 +2,9 @@
 
 Snapshot-first, one-by-one WordPress plugin updates inside Local, with health checks, auto-rollback, revert/crash recovery, and a live-replication runbook. By StarterDev. Plugins only.
 
-![Plugin Update Sandbox panel in Local (generic demo)](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot.svg)
+![Annotated panel with numbered steps](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/screenshot-annotated.svg)
+
+![Animated walkthrough](https://raw.githubusercontent.com/femisowems/plugin-update-sandbox/main/docs/walkthrough-animated.svg)
 
 *Generic demo screenshot — no real site data.*
 
