@@ -1,1 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-label="Animated Plugin Update Sandbox walkthrough, generic demo"><rect width="1200" height="520" fill="#063d24"/><text x="70" y="90" font-family="Arial" font-size="40" font-weight="700" fill="#fff">Plugin Update Sandbox</text><text x="70" y="130" font-family="Arial" font-size="20" fill="#bfe8cd">Snapshot-first plugin updates in Local — generic demo</text><g opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.9;1" dur="2.5s" begin="0.0s;10.0s" repeatCount="indefinite"/><circle cx="110" cy="250" r="34" fill="#51bb7b"/><text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">1</text><text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">1 · Snapshot first</text><text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Compressed wp-content + database. Updates stay blocked until it exists.</text><rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/><rect x="70" y="360" width="265" height="14" rx="7" fill="#51bb7b"/></g><g opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.9;1" dur="2.5s" begin="2.5s;12.5s" repeatCount="indefinite"/><circle cx="110" cy="250" r="34" fill="#51bb7b"/><text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">2</text><text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">2 · Update one by one</text><text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Safe-only, selected, or per-plugin — builders/LMS/ecommerce last.</text><rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/><rect x="70" y="360" width="530" height="14" rx="7" fill="#51bb7b"/></g><g opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.9;1" dur="2.5s" begin="5.0s;15.0s" repeatCount="indefinite"/><circle cx="110" cy="250" r="34" fill="#51bb7b"/><text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">3</text><text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">3 · Health-check each</text><text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Home, login and admin after every update, vs baseline.</text><rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/><rect x="70" y="360" width="795" height="14" rx="7" fill="#51bb7b"/></g><g opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.9;1" dur="2.5s" begin="7.5s;17.5s" repeatCount="indefinite"/><circle cx="110" cy="250" r="34" fill="#51bb7b"/><text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">4</text><text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">4 · Roll back the breaker</text><text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Auto-revert the plugin that breaks; the rest stay updated.</text><rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/><rect x="70" y="360" width="1060" height="14" rx="7" fill="#51bb7b"/></g><text x="70" y="460" font-family="Arial" font-size="18" fill="#bfe8cd">Tools → Update Sandbox · Plugins only · By StarterDev</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-label="Animated Plugin Update Sandbox walkthrough, generic demo">
+  <style>
+    .step { opacity: 0; animation: walkthrough-step 10s linear infinite; }
+    .step-1 { opacity: 1; animation-delay: 0s; }
+    .step-2 { animation-delay: 2.5s; }
+    .step-3 { animation-delay: 5s; }
+    .step-4 { animation-delay: 7.5s; }
+    @keyframes walkthrough-step {
+      0% { opacity: 0; }
+      2% { opacity: 1; }
+      23% { opacity: 1; }
+      25% { opacity: 0; }
+      100% { opacity: 0; }
+    }
+  </style>
+  <rect width="1200" height="520" fill="#063d24"/>
+  <text x="70" y="90" font-family="Arial" font-size="40" font-weight="700" fill="#fff">Plugin Update Sandbox</text>
+  <text x="70" y="130" font-family="Arial" font-size="20" fill="#bfe8cd">Snapshot-first plugin updates in Local — generic demo</text>
+
+  <g class="step step-1">
+    <circle cx="110" cy="250" r="34" fill="#51bb7b"/>
+    <text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+    <text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">1 · Snapshot first</text>
+    <text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Compressed wp-content + database. Updates stay blocked until it exists.</text>
+    <rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/>
+    <rect x="70" y="360" width="265" height="14" rx="7" fill="#51bb7b"/>
+  </g>
+
+  <g class="step step-2">
+    <circle cx="110" cy="250" r="34" fill="#51bb7b"/>
+    <text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+    <text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">2 · Update one by one</text>
+    <text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Safe-only, selected, or per-plugin — builders/LMS/ecommerce last.</text>
+    <rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/>
+    <rect x="70" y="360" width="530" height="14" rx="7" fill="#51bb7b"/>
+  </g>
+
+  <g class="step step-3">
+    <circle cx="110" cy="250" r="34" fill="#51bb7b"/>
+    <text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+    <text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">3 · Health-check each</text>
+    <text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Home, login and admin after every update, vs baseline.</text>
+    <rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/>
+    <rect x="70" y="360" width="795" height="14" rx="7" fill="#51bb7b"/>
+  </g>
+
+  <g class="step step-4">
+    <circle cx="110" cy="250" r="34" fill="#51bb7b"/>
+    <text x="110" y="262" font-family="Arial" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+    <text x="175" y="245" font-family="Arial" font-size="36" font-weight="700" fill="#fff">4 · Roll back the breaker</text>
+    <text x="175" y="290" font-family="Arial" font-size="22" fill="#d9f2e2">Auto-revert the plugin that breaks; the rest stay updated.</text>
+    <rect x="70" y="360" width="1060" height="14" rx="7" fill="#ffffff33"/>
+    <rect x="70" y="360" width="1060" height="14" rx="7" fill="#51bb7b"/>
+  </g>
+
+  <text x="70" y="460" font-family="Arial" font-size="18" fill="#bfe8cd">Tools → Update Sandbox · Plugins only · By StarterDev</text>
+</svg>

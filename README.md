@@ -18,6 +18,53 @@ update without a licence, a white screen with no obvious culprit. This add-on
 makes the careful manual process automatic: snapshot first, update one plugin
 at a time, health-check after each, and roll back the one that breaks.
 
+## Features at a glance
+
+- **Plugin inventory** — lists every plugin with its current and available
+  versions, status, and plain-English warnings, so you can see what needs
+  updating and what is risky before touching anything. Search and filters
+  help you focus on updates, safe updates, holds, or active/inactive plugins.
+- **Snapshot first** — saves a compressed copy of the database and
+  `wp-content` before updates, with a human-readable name, optional label and
+  description, and expandable details. Updates are blocked until a snapshot
+  exists, so there is always a way back.
+- **Safe update order** — updates plugins one at a time, with lower-risk
+  patch/minor updates first and ecommerce, LMS, and page-builder stacks last,
+  so a failure is isolated to one plugin instead of a whole batch.
+- **Flexible update choices** — update one plugin from its row, tick several
+  and update the selection, run **Update safe only** for low-risk updates, or
+  update everything one-by-one. Each route uses the same snapshot, health
+  check, and rollback protection.
+- **Health checks** — after each update, checks the home page, login, admin,
+  and relevant shop/course pages for errors, white screens, slow responses,
+  redirects, and new `debug.log` entries. Results are compared with the
+  pre-update baseline, and route details show exactly what changed.
+- **Auto-rollback** — if an update breaks the health check, that plugin is
+  restored to its exact previous version (using a saved copy captured before
+  the update, which also covers premium plugins) while successful updates
+  stay in place.
+- **Major-jump and licence holds** — large version jumps and plugins without
+  a downloadable update package are held for your decision instead of being
+  updated silently. Greyed-out buttons stay clickable and explain what you
+  need to do first, with one-click fixes where possible.
+- **Crash recovery** — revert a single plugin, restore a whole-site snapshot,
+  disable a problem plugin, boot in safe mode with regular plugins disabled,
+  or read the `debug.log` tail in the panel to find the culprit.
+- **Auto-update controls** — choose Safe, Cautious, or All-approved profiles,
+  pin plugins that should never batch/auto-update, set per-plugin auto-update,
+  and schedule daily/weekly dry runs while Local is open. A dry run reports
+  what would happen without changing the site.
+- **Version table and activity log** — records what updated, was held, failed,
+  or rolled back, with from/to versions and reasons, so the run is easy to
+  review afterwards.
+- **Page fingerprint diff** — compares page titles, visible text, and
+  structure before and after each update and notes content/layout changes the
+  health check alone might miss (text/structure, not pixel comparison).
+- **Staging export and live runbook** — exports a Local-shaped staging bundle
+  plus step-by-step instructions for repeating the verified updates on the
+  live site, including rollback points and a warning never to restore the
+  local snapshot over live.
+
 ## Getting started
 
 ![Annotated Plugin Update Sandbox panel with numbered steps](docs/screenshot-annotated.svg)
