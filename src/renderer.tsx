@@ -8,6 +8,7 @@
  */
 import * as React from 'react';
 import { IPC } from './constants';
+import { displayName, filterPlugins, flagLabel, isHeld } from './engine/selection';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyObj = any;
@@ -40,6 +41,13 @@ const styles: Record<string, React.CSSProperties> = {
   label: { fontSize: 13, marginRight: 16, cursor: 'pointer', color: INK },
   select: { marginRight: 8, padding: '6px 8px', borderRadius: 8, border: `1px solid ${BORDER}`, background: SURFACE, color: INK, fontSize: 13 },
   muted: { fontSize: 13, color: MUTED, margin: 0 },
+  input: { padding: '7px 12px', borderRadius: 999, border: `1px solid ${BORDER}`, background: SURFACE, color: INK, fontSize: 13, marginRight: 8, minWidth: 220 },
+  slug: { color: MUTED, fontSize: 11 },
+  chip: { display: 'inline-block', background: SOFT, border: `1px solid ${BORDER}`, borderRadius: 999, padding: '3px 10px', fontSize: 12, marginRight: 6, marginBottom: 6 },
+  progressTrack: { height: 6, borderRadius: 999, background: SOFT, border: `1px solid ${BORDER}`, overflow: 'hidden', margin: '10px 0 2px' },
+  progressBar: { height: '100%', width: '45%', borderRadius: 999, background: GREEN },
+  activity: { fontSize: 12, color: INK, margin: 0, paddingLeft: 18 },
+  empty: { textAlign: 'center' as const, padding: '22px 12px', color: MUTED, fontSize: 13 },
 };
 function badge(text: string, bg: string): React.ReactNode {
   return <span style={{ ...styles.badge, background: bg, color: '#ffffff' }}>{text}</span>;
@@ -63,22 +71,38 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState('');
   const [disableSlug, setDisableSlug] = React.useState('');
+  const [query, setQuery] = React.useState('');
+  const [filter, setFilter] = React.useState('all');
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const [safeSlugs, setSafeSlugs] = React.useState<string[]>([]);
+  const [activity, setActivity] = React.useState<string[]>([]);
+  const logActivity = (msg: string) =>
+    setActivity((a) => [`${new Date().toLocaleTimeString()} — ${msg}`, ...a].slice(0, 30));
+  const nameOf = (p: AnyObj) => p.displayName || displayName(p);
 
   const call = async (label: string, channel: string, ...args: AnyObj[]): Promise<AnyObj> => {
+    const quiet = ['inventory', 'snapshots', 'last-run', 'log'].includes(label);
     setBusy(label); setError('');
+    if (!quiet) logActivity(`Started: ${label}`);
     try {
       const result = await ipcAsync(channel, site.id, ...args);
-      if (result && result.error) { setError(result.error); return null; }
+      if (result && result.error) {
+        setError(result.error);
+        if (!quiet) logActivity(`Failed: ${label} — ${result.error}`);
+        return null;
+      }
+      if (!quiet) logActivity(`Done: ${label}`);
       return result;
     } catch (err: AnyObj) {
       setError((err && err.message) || String(err));
+      if (!quiet) logActivity(`Failed: ${label}`);
       return null;
     } finally { setBusy(''); }
   };
 
   const refresh = React.useCallback(async () => {
     const inv = await call('inventory', IPC.INVENTORY);
-    if (inv) { setPlugins(inv.plugins || []); setOrderedSlugs(inv.orderedSlugs || []); setSettings(inv.settings || settings); }
+    if (inv) { setPlugins(inv.plugins || []); setOrderedSlugs(inv.orderedSlugs || []); setSafeSlugs(inv.safeSlugs || []); setSettings(inv.settings || settings); setSelected((sel) => sel.filter((slug) => (inv.plugins || []).some((p: AnyObj) => p.slug === slug && p.updateAvailable))); }
     const snaps = await call('snapshots', IPC.SNAPSHOTS);
     if (Array.isArray(snaps)) setSnapshots(snaps);
     const last = await call('last-run', IPC.LAST_RUN);
@@ -92,6 +116,23 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
 
   const crashed = health && health.result && !health.result.ok;
   const updates = plugins.filter((p) => p.updateAvailable);
+  const heldCount = updates.filter((p) => isHeld(p.flags || [], settings.approveMajor)).length;
+  const visible = filterPlugins(plugins, query, filter as AnyObj, settings.approveMajor);
+  const selectableVisible = visible.filter((p) => p.updateAvailable && !isHeld(p.flags || [], settings.approveMajor));
+  const allVisibleSelected = selectableVisible.length > 0
+    && selectableVisible.every((p) => selected.includes(p.slug));
+  const toggleSelect = (slug: string, on: boolean) =>
+    setSelected((sel) => (on ? [...new Set([...sel, slug])] : sel.filter((x) => x !== slug)));
+  const runBatch = async (label: string, opts: AnyObj) => {
+    const result = await call(label, IPC.RUN_UPDATES, { approveMajor: settings.approveMajor, ...opts });
+    if (result) {
+      setRun(result.run);
+      const done = (result.run.entries || []).filter((e: AnyObj) => e.state === 'updated').length;
+      logActivity(`${label}: ${done}/${result.run.entries.length} updated`);
+      setSelected([]);
+    }
+    refresh();
+  };
 
   return (
     <div style={styles.wrap}>
@@ -100,6 +141,12 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
         Snapshot first, update one plugin at a time, health-check after each, auto-rollback the one that breaks.
         {busy ? ` Working: ${busy}…` : ''}
       </p>
+      {busy ? (
+        <div>
+          <div style={styles.progressTrack}><div style={styles.progressBar} /></div>
+          <p style={styles.muted}>Working: {busy}… keep Local open until it finishes.</p>
+        </div>
+      ) : null}
       {error ? <div style={styles.error}>{error}</div> : null}
 
       {crashed ? (
@@ -114,7 +161,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           }}>Revert last update</button>
           <select value={disableSlug} onChange={(e) => setDisableSlug(e.target.value)} style={styles.select}>
             <option value="">Disable plugin…</option>
-            {plugins.map((p) => <option key={p.slug} value={p.slug}>{p.slug}</option>)}
+            {plugins.map((p) => <option key={p.slug} value={p.slug}>{nameOf(p)}</option>)}
           </select>
           <button style={styles.btnGhost} disabled={!disableSlug || !!busy} onClick={async () => {
             await call('disable', IPC.DISABLE_PLUGIN, disableSlug); refresh();
@@ -135,14 +182,21 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
         <button style={styles.btnGhost} disabled={!!busy} onClick={async () => { await call('snapshot', IPC.SNAPSHOT); refresh(); }}>
           Take snapshot
         </button>
-        <button style={styles.btn} disabled={!!busy || !snapshots.length || !updates.length}
-          title={!snapshots.length ? 'Take a snapshot first — updates are refused without one' : ''}
-          onClick={async () => {
-            const result = await call('run-updates', IPC.RUN_UPDATES, { approveMajor: settings.approveMajor });
-            if (result) setRun(result.run);
-            refresh();
-          }}>
-          Run updates one-by-one ({updates.length} available)
+        <button style={styles.btn} disabled={!!busy || !snapshots.length || !safeSlugs.length}
+          title={!snapshots.length ? 'Take a snapshot first — updates are refused without one'
+            : 'Patch/minor only, no holds, no page-builder/LMS/ecommerce stack'}
+          onClick={() => runBatch('update-safe-only', { safeOnly: true })}>
+          Update safe only ({safeSlugs.length})
+        </button>
+        <button style={styles.btnGhost} disabled={!!busy || !snapshots.length || !selected.length}
+          title={!snapshots.length ? 'Take a snapshot first — updates are refused without one' : 'Update ticked plugins in safe order'}
+          onClick={() => runBatch('update-selected', { onlySlugs: selected })}>
+          Update selected ({selected.length})
+        </button>
+        <button style={styles.btnGhost} disabled={!!busy || !snapshots.length || !updates.length}
+          title={!snapshots.length ? 'Take a snapshot first — updates are refused without one' : 'All updates, held ones skipped with reasons'}
+          onClick={() => runBatch('run-updates', {})}>
+          Update all one-by-one ({updates.length} available)
         </button>
         <button style={styles.btnGhost} disabled={!!busy} onClick={async () => {
           const h = await call('health', IPC.HEALTH); if (h) setHealth(h);
@@ -173,22 +227,70 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
       </div>
 
       <div style={styles.card}>
-        <h3 style={styles.cardTitle}>Plugin inventory{orderedSlugs.length ? ` — update order: ${orderedSlugs.join(' → ')}` : ''}</h3>
-        {plugins.length ? (
+        <h3 style={styles.cardTitle}>Plugin inventory</h3>
+        <div>
+          <span style={styles.chip}>{plugins.length} plugins</span>
+          <span style={styles.chip}>{updates.length} updates</span>
+          <span style={styles.chip}>{safeSlugs.length} safe</span>
+          <span style={styles.chip}>{heldCount} held</span>
+          <span style={styles.chip}>{snapshots.length ? `snapshot ready (${snapshots.length})` : 'no snapshot yet'}</span>
+        </div>
+        {orderedSlugs.length ? (
+          <p style={styles.muted}>Update order: {orderedSlugs.map((slug) => {
+            const p = plugins.find((x) => x.slug === slug); return p ? nameOf(p) : slug;
+          }).join(' → ')}</p>
+        ) : plugins.length ? <p style={styles.muted}>Everything is up to date. 🎉</p> : null}
+        <div style={{ margin: '12px 0' }}>
+          <input style={styles.input} placeholder="Search plugins…" value={query}
+            onChange={(e) => setQuery(e.target.value)} aria-label="Search plugins" />
+          <select style={styles.select} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter plugins">
+            <option value="all">All plugins</option>
+            <option value="updates">Updates available</option>
+            <option value="safe">Safe updates</option>
+            <option value="held">Held</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          {(query || filter !== 'all') ? (
+            <button style={styles.btnGhost} onClick={() => { setQuery(''); setFilter('all'); }}>Clear</button>
+          ) : null}
+          <span style={styles.muted}>Showing {visible.length} of {plugins.length}</span>
+        </div>
+        {plugins.length && visible.length ? (
           <table style={styles.table}>
             <thead><tr>
+              <th style={styles.th}>
+                <input type="checkbox" checked={allVisibleSelected} disabled={!selectableVisible.length}
+                  title="Select all visible updatable plugins"
+                  onChange={(e) => setSelected(e.target.checked
+                    ? [...new Set([...selected, ...selectableVisible.map((p) => p.slug)])]
+                    : selected.filter((slug) => !selectableVisible.some((p) => p.slug === slug)))} />
+              </th>
               <th style={styles.th}>Plugin</th><th style={styles.th}>Current</th><th style={styles.th}>Update</th>
               <th style={styles.th}>Status</th><th style={styles.th}>Flags</th><th style={styles.th}>Auto-update</th><th style={styles.th}>Action</th>
             </tr></thead>
             <tbody>
-              {plugins.map((p) => (
+              {visible.map((p) => (
                 <tr key={p.slug}>
-                  <td style={styles.td}>{p.slug}{p.category && p.category !== 'standard' ? <> {badge(p.category, '#2e86c1')}</> : null}</td>
+                  <td style={styles.td}>
+                    {p.updateAvailable ? (
+                      <input type="checkbox" checked={selected.includes(p.slug)}
+                        disabled={isHeld(p.flags || [], settings.approveMajor)}
+                        title={isHeld(p.flags || [], settings.approveMajor) ? 'Held — resolve the flag first' : `Select ${nameOf(p)}`}
+                        onChange={(e) => toggleSelect(p.slug, e.target.checked)} />
+                    ) : null}
+                  </td>
+                  <td style={styles.td}>
+                    <strong>{nameOf(p)}</strong>
+                    {p.category && p.category !== 'standard' ? <> {badge(p.category, '#2e86c1')}</> : null}
+                    {p.safe ? <> {badge('safe', GREEN)}</> : null}
+                    <div style={styles.slug}>{p.slug}</div>
+                  </td>
                   <td style={styles.td}>{p.version}</td>
                   <td style={styles.td}>{p.updateAvailable ? p.updateVersion : '—'}</td>
                   <td style={styles.td}>{p.status}</td>
                   <td style={styles.td}>{(p.flags || []).map((f: AnyObj) => (
-                    <span key={f.code} title={f.message}>{badge(f.code, f.severity === 'hold' ? '#b7950b' : f.severity === 'warn' ? '#ca6f1e' : '#7f8c8d')}</span>
+                    <span key={f.code} title={f.message}>{badge(flagLabel(f.code), f.severity === 'hold' ? '#b7950b' : f.severity === 'warn' ? '#ca6f1e' : '#7f8c8d')}</span>
                   ))}</td>
                   <td style={styles.td}>
                     <input type="checkbox" checked={!!p.autoUpdate} onChange={async (e) => {
@@ -204,7 +306,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                         ? 'Take a snapshot first — updates are refused without one'
                         : majorHeld ? 'Major jump held — tick “Approve major jumps” to allow'
                         : licenceHeld ? 'Held: licence/no update package'
-                        : `Update ${p.slug} ${p.version} → ${p.updateVersion} with health check + auto-rollback`;
+                        : `Update ${nameOf(p)} ${p.version} → ${p.updateVersion} with health check + auto-rollback`;
                       return (
                         <button style={{ ...styles.btnGhost, opacity: blocked ? 0.5 : 1 }} disabled={!!busy || blocked} title={title}
                           onClick={async () => {
@@ -221,7 +323,16 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
               ))}
             </tbody>
           </table>
-        ) : <p style={styles.muted}>No inventory yet — is the site running? Hit “Refresh inventory”.</p>}
+        ) : plugins.length ? (
+          <div style={styles.empty}>
+            No plugins match “{query}”{filter !== 'all' ? ` in this filter` : ''}.{' '}
+            <button style={styles.btnGhost} onClick={() => { setQuery(''); setFilter('all'); }}>Clear search/filter</button>
+          </div>
+        ) : (
+          <div style={styles.empty}>
+            No inventory yet — start the site in Local, then hit “Refresh inventory”.
+          </div>
+        )}
       </div>
 
       {run && run.entries ? (
@@ -232,7 +343,7 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
             <tbody>
               {run.entries.map((e: AnyObj) => (
                 <tr key={e.slug}>
-                  <td style={styles.td}>{e.slug}</td>
+                  <td style={styles.td}><strong>{e.title || e.slug}</strong><div style={styles.slug}>{e.slug}</div></td>
                   <td style={styles.td}>{e.fromVersion} → {e.state === 'updated' ? e.toVersion : e.fromVersion}</td>
                   <td style={styles.td}>{stateBadge(e.state)}</td>
                   <td style={styles.td}>{e.reason || ''}</td>
@@ -253,6 +364,20 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           }}>Export live-replication runbook</button>
         </div>
       ) : null}
+
+      {!run || !run.entries ? (
+        <div style={styles.card}>
+          <h3 style={styles.cardTitle}>Version table</h3>
+          <div style={styles.empty}>No update run yet — take a snapshot, then update safe only, selected, or one plugin.</div>
+        </div>
+      ) : null}
+
+      <div style={styles.card}>
+        <h3 style={styles.cardTitle}>Activity</h3>
+        {activity.length ? (
+          <ul style={styles.activity}>{activity.map((a, i) => <li key={i}>{a}</li>)}</ul>
+        ) : <div style={styles.empty}>Nothing yet this session — actions and results will appear here.</div>}
+      </div>
 
       <div style={styles.card}>
         <h3 style={styles.cardTitle}>Snapshot history</h3>

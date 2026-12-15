@@ -37,6 +37,7 @@ export type PluginRunState =
 
 export interface PluginRunEntry {
   slug: string;
+  title?: string;
   fromVersion: string;
   toVersion?: string;
   category: PluginCategory;
