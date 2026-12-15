@@ -18,8 +18,14 @@ Update WordPress plugins safely, one at a time. Plugin Update Sandbox snapshots 
 
 Open a site in Local, go to **Tools → Update Sandbox**, take a snapshot, then update. Plugins only.
 
+## Screenshots
+![Plugin Update Sandbox panel](screenshot.svg)
+
+*Generic demo screenshot — no real site data. Banner: `assets/banner/banner-c-1200x630.png` in the repository.*
+
 ## Release notes
-See [CHANGELOG.md](../CHANGELOG.md).
+Latest release: https://github.com/femisowems/plugin-update-sandbox/releases/latest
+Full history: [CHANGELOG.md](../CHANGELOG.md).
 
 ## Details
 - **Version:** 0.2.2
