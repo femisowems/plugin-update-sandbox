@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./.test-build", "rootDir": ".", "sourceMap": false },
+  "include": ["src/engine", "test"],
+  "exclude": ["node_modules", "lib"]
+}

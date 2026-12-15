@@ -1,0 +1,157 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import {
+  PluginInfo, assessPlugin, categorize, classifyJump, compareVersions,
+  createManifest, diffDebugLog, evaluateHealth, generateRunbook,
+  healthProbePaths, orderForUpdate, parsePluginList, transition,
+  validateManifest, versionTable,
+} from '../src/engine';
+
+const p = (slug: string, version: string, updateVersion?: string, extra: Partial<PluginInfo> = {}): PluginInfo => ({
+  slug, version, updateVersion, updateAvailable: !!updateVersion,
+  status: 'active', autoUpdate: false, ...extra,
+});
+
+test('version compare + jump classification', () => {
+  assert.strictEqual(compareVersions('4.4.1', '4.4.3'), -1);
+  assert.strictEqual(compareVersions('7.0', '7.0.0'), 0);
+  assert.strictEqual(compareVersions('2.10.1', '3.9.3'), -1);
+  assert.strictEqual(classifyJump('4.4.1', '4.4.3'), 'patch');
+  assert.strictEqual(classifyJump('6.8.11', '6.8.13.1'), 'patch');
+  assert.strictEqual(classifyJump('4.1.1', '4.2.0'), 'minor');
+  assert.strictEqual(classifyJump('2.10.1', '3.9.3'), 'major');
+  assert.strictEqual(classifyJump('1.0', '1.0'), 'none');
+});
+
+test('ordering: patch/minor first, major later, builder/LMS/ecommerce last', () => {
+  const ordered = orderForUpdate([
+    p('elementor', '4.4.1', '4.4.3'),
+    p('sfwd-lms', '3.4.1', '3.5.0'),
+    p('woocommerce', '10.7.1', '10.8.0'),
+    p('akismet', '5.3', '6.0'),
+    p('redirection', '5.10.1', '5.10.2'),
+    p('classic-editor', '1.7.0', '1.8.0'),
+    p('inactive-thing', '1.0', '1.0.1', { status: 'inactive' }),
+    p('up-to-date', '1.0'),
+  ]).map((x) => x.slug);
+  assert.deepStrictEqual(ordered, [
+    'redirection', 'classic-editor', 'akismet', // standard: patch, minor, major
+    'woocommerce', 'sfwd-lms', 'elementor',     // ecommerce, LMS, builder last
+  ]);
+  assert.strictEqual(categorize('jet-engine'), 'page-builder');
+  assert.strictEqual(categorize('learndash-woocommerce'), 'lms');
+});
+
+test('flags: major jump, premium update URI, no package, php requirement', () => {
+  const flags = assessPlugin(p('jet-engine', '2.10.1', '3.9.3', {
+    updateUri: 'https://crocoblock.com', hasPackage: false, requiresPhp: '8.4',
+  }), { phpVersion: '8.2' });
+  const codes = flags.map((f) => f.code);
+  assert.ok(codes.includes('major-jump'));
+  assert.ok(codes.includes('non-wordpress-org-update-uri'));
+  assert.ok(codes.includes('no-update-package'));
+  assert.ok(codes.includes('php-requirement'));
+  assert.ok(flags.some((f) => f.severity === 'hold'));
+  const clean = assessPlugin(p('redirection', '5.10.1', '5.10.2', { updateUri: 'https://wordpress.org/plugins/redirection' }));
+  assert.deepStrictEqual(clean, []);
+});
+
+test('health: 500 + fatal body + new debug fatal fail; baseline-broken is warning only', () => {
+  const bad = evaluateHealth(
+    [{ label: 'home', url: 'http://x.test/', status: 500, body: 'Fatal error: boom' }],
+    { debugLogBefore: 'old line', debugLogAfter: 'old line\n[15-Dec] PHP Fatal error: Uncaught Error in widget.php' },
+  );
+  assert.strictEqual(bad.ok, false);
+  assert.ok(bad.failures.length >= 2);
+  const delta = evaluateHealth(
+    [{ label: 'courses', url: 'http://x.test/courses/', status: 500 }],
+    { baseline: [{ label: 'courses', url: 'http://x.test/courses/', status: 500 }] },
+  );
+  assert.strictEqual(delta.ok, true);
+  assert.strictEqual(delta.warnings.length, 1);
+  const good = evaluateHealth([{ label: 'home', url: 'http://x.test/', status: 200, body: '<html>ok</html>' }]);
+  assert.strictEqual(good.ok, true);
+  assert.deepStrictEqual(diffDebugLog('a\nb', 'a\nb\nc'), ['c']);
+  assert.ok(healthProbePaths(['woocommerce', 'sfwd-lms']).map((x) => x.label).includes('checkout'));
+  assert.ok(healthProbePaths(['sfwd-lms']).map((x) => x.label).includes('courses'));
+});
+
+test('state machine rejects illegal transitions', () => {
+  const entry = {
+    slug: 'x', fromVersion: '1.0', toVersion: '1.1', category: 'standard' as const,
+    jump: 'minor' as const, flags: [], state: 'pending' as const,
+  };
+  assert.strictEqual(transition(entry, 'updating').state, 'updating');
+  assert.throws(() => transition(entry, 'updated'), /Invalid plugin state transition/);
+});
+
+test('inventory parsing (WP-CLI JSON) + manifest + runbook', () => {
+  const plugins = parsePluginList(JSON.stringify([
+    { name: 'elementor', status: 'active', update: 'available', version: '4.4.1', update_version: '4.4.3', auto_update: 'off' },
+    { name: 'classic-editor', status: 'active', update: 'none', version: '1.7.0', update_version: '', auto_update: 'on' },
+  ]));
+  assert.strictEqual(plugins[0].updateAvailable, true);
+  assert.strictEqual(plugins[1].autoUpdate, true);
+
+  const manifest = createManifest({
+    siteId: 's1', dbFile: '/tmp/db.sql', wpContentDir: '/tmp/wp-content',
+    fileCount: 3, totalBytes: 1024, plugins,
+  });
+  assert.strictEqual(validateManifest(manifest).ok, true);
+  assert.strictEqual(validateManifest({}).ok, false);
+
+  const run = {
+    id: 'r1', siteId: 's1', siteName: 'OMI', snapshotId: manifest.id,
+    startedAt: '2026-12-15T00:00:00Z', finishedAt: '2026-12-15T00:10:00Z',
+    entries: [
+      { slug: 'redirection', fromVersion: '5.10.1', toVersion: '5.10.2', category: 'standard' as const, jump: 'patch' as const, flags: [], state: 'updated' as const },
+      { slug: 'elementor', fromVersion: '4.4.1', toVersion: '4.4.3', category: 'page-builder' as const, jump: 'patch' as const, flags: [], state: 'rolled-back' as const, reason: 'Health check failed', healthFailures: ['home: HTTP 500'] },
+    ],
+  };
+  const md = generateRunbook(run);
+  assert.match(md, /Never restore a local snapshot\/export over the live site/);
+  assert.match(md, /redirection.*5\.10\.1 -> 5\.10\.2/);
+  assert.match(md, /Do NOT update on live yet[\s\S]*elementor/);
+  assert.strictEqual(versionTable(run)[1].to, '4.4.1');
+});
+
+/**
+ * OMI-like fixture from the real Dec 14 rebuild inventory
+ * (~/workspace/omi-rebuild/reports/plugin-inventory-baseline.csv +
+ * updates-available.txt). Read-only: nothing here touches the OMI site.
+ * pkg=NO in that report => hasPackage:false (licence-blocked premium).
+ */
+test('OMI fixture: ordering + holds match the Dec 14 lessons', () => {
+  const omi: PluginInfo[] = [
+    p('advanced-custom-fields', '6.8.11', '6.8.13.1'),
+    p('code-snippets', '4.1.1', '4.2.0'),
+    p('elementor', '4.4.1', '4.4.3'), // broke a LearnDash widget on Dec 14; must go last
+    p('formidable', '7.0', '7.2'),
+    p('formidable-pro', '7.0.1', '7.2'),
+    p('post-types-order', '2.4', '2.6.2'),
+    p('powerpack-lite-for-elementor', '3.2.3', '3.3.1'),
+    p('jet-elements', '2.6.1', '2.9.3', { hasPackage: false }),
+    p('jet-engine', '2.10.1', '3.9.3', { hasPackage: false }), // major + builder + licence
+    p('design-upgrade-pro-learndash', '2.17', '2.30.3', { hasPackage: false }),
+    p('wc-chitchats-shipping-pro', '1.10.30', '2.1.16', { hasPackage: false }),
+    p('sfwd-lms', '3.4.1.1'), // no update: excluded
+    p('woocommerce', '10.7.1', undefined, { status: 'inactive' }),
+  ];
+  const ordered = orderForUpdate(omi).map((x) => x.slug);
+  // Standard patch/minor first...
+  assert.strictEqual(ordered[0], 'advanced-custom-fields');
+  // ...page-builder stack last, Elementor after the other builder plugins it can break.
+  assert.ok(ordered.indexOf('elementor') > ordered.indexOf('formidable'));
+  assert.ok(ordered.indexOf('elementor') > ordered.indexOf('wc-chitchats-shipping-pro'));
+  assert.strictEqual(ordered[ordered.length - 1], 'jet-engine'); // builder + major = very last
+  assert.ok(!ordered.includes('sfwd-lms'));
+
+  const jetFlags = assessPlugin(omi.find((x) => x.slug === 'jet-engine')!);
+  assert.ok(jetFlags.some((f) => f.code === 'major-jump' && f.severity === 'hold'));
+  assert.ok(jetFlags.some((f) => f.code === 'no-update-package' && f.severity === 'hold'));
+  // Elementor 4.4.1 -> 4.4.3 is only a patch jump, so no major hold — the
+  // protection is ordering-last + health check + auto-rollback, as on Dec 14.
+  const elFlags = assessPlugin(omi.find((x) => x.slug === 'elementor')!);
+  assert.ok(!elFlags.some((f) => f.severity === 'hold'));
+  assert.ok(elFlags.some((f) => f.code === 'critical-category'));
+});

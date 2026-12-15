@@ -1,0 +1,35 @@
+{
+  "name": "plugin-update-sandbox",
+  "productName": "Plugin Update Sandbox",
+  "version": "0.1.0",
+  "author": "StarterDev",
+  "description": "Snapshot-first, one-by-one WordPress plugin updates for Local, with health checks, auto-rollback, revert/crash recovery and a live-replication runbook. Plugins only, no AI.",
+  "keywords": ["local-addon", "wordpress", "plugin-updates", "rollback"],
+  "bgColor": "#51bb7b",
+  "icon": "icon.svg",
+  "slug": "plugin-update-sandbox",
+  "renderer": "lib/renderer.js",
+  "main": "lib/main.js",
+  "license": "MIT",
+  "scripts": {
+    "build": "NODE_ENV=production webpack --config webpack.config.js",
+    "watch": "webpack --config webpack.config.js --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node --test .test-build/test/*.test.js",
+    "clean": "rm -rf lib .test-build"
+  },
+  "files": ["lib/", "package.json", "README.md", "icon.svg"],
+  "engines": { "local-by-flywheel": ">=9.1.1", "node": ">=18" },
+  "peerDependencies": { "react": "^16.14.0", "react-dom": "^16.14.0" },
+  "devDependencies": {
+    "@getflywheel/local": "^9.2.5",
+    "@types/node": "^20.12.0",
+    "@types/react": "^16.14.0",
+    "ts-loader": "^9.5.1",
+    "typescript": "^5.4.0",
+    "webpack": "^5.91.0",
+    "webpack-cli": "^5.1.4",
+    "webpack-merge": "^5.10.0",
+    "webpack-node-externals": "^3.0.0"
+  }
+}

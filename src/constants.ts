@@ -1,0 +1,16 @@
+export const IPC = {
+  INVENTORY: 'plugin-update-sandbox:inventory',
+  SNAPSHOT: 'plugin-update-sandbox:snapshot',
+  SNAPSHOTS: 'plugin-update-sandbox:snapshots',
+  RUN_UPDATES: 'plugin-update-sandbox:run-updates',
+  REVERT_PLUGIN: 'plugin-update-sandbox:revert-plugin',
+  REVERT_SITE: 'plugin-update-sandbox:revert-site',
+  DISABLE_PLUGIN: 'plugin-update-sandbox:disable-plugin',
+  SAFE_MODE: 'plugin-update-sandbox:safe-mode',
+  CRASH_LOG: 'plugin-update-sandbox:crash-log',
+  HEALTH: 'plugin-update-sandbox:health',
+  SETTINGS: 'plugin-update-sandbox:settings',
+  SET_AUTO_UPDATE: 'plugin-update-sandbox:set-auto-update',
+  EXPORT_RUNBOOK: 'plugin-update-sandbox:export-runbook',
+  LAST_RUN: 'plugin-update-sandbox:last-run',
+} as const;
