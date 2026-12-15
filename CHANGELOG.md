@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.2.3
+- Animated rollback-arrow icon (SMIL; static logo fallback where animation is stripped) — the one graphic Local's install-from-disk detail page can show, since that page renders only `icon`/`bgColor`/`description`/links from `package.json`, not README graphics.
+- Screenshots, animated walkthrough GIF and banner now bundled in the package; library-listing copy made submission-ready with absolute image URLs for the Local Add-on Library (Notes/Xdebug-style Overview tabs are marketplace-side and appear only after library acceptance).
+
 ## 0.2.2
 - Richer add-on detail page: fuller description, keywords, homepage/repository/issues links, larger icon.
 - Library listing copy added (`docs/library-listing.md`).
