@@ -5,7 +5,8 @@ import * as assert from 'node:assert';
 import {
   PluginInfo, assessPlugin, categorize, classifyJump, compareVersions,
   createManifest, diffDebugLog, evaluateHealth, generateRunbook,
-  displayName, filterPlugins, flagLabel, healthProbePaths, isSafeUpdate,
+  batchBlockReasons, displayName, filterPlugins, flagLabel, healthDetails, healthProbePaths, isSafeUpdate,
+  pluginUpdateBlockReasons,
   orderForUpdate, parsePluginList, probeUrl,
   resolveSiteBaseUrl, transition,
   validateManifest, versionTable,
@@ -196,6 +197,11 @@ test('health false positives: redirects, router-mode URLs, baseline empty body',
     const result = await probe(`http://127.0.0.1:${addr.port}/wp-admin/`, 'wp-admin');
     assert.strictEqual(result.status, 200);
     assert.match(result.body || '', /login/);
+    assert.strictEqual(result.redirects?.length, 1);
+    assert.strictEqual(result.redirects?.[0].status, 302);
+    assert.match(result.finalUrl || '', /wp-login\.php/);
+    assert.ok((result.durationMs ?? -1) >= 0);
+    assert.ok((result.bodyBytes ?? 0) > 0);
     assert.strictEqual(evaluateHealth([result]).ok, true);
   } finally {
     server.close();
@@ -229,4 +235,62 @@ test('display names, safe selection, search/filter, flag labels', () => {
     { name: 'classic-editor', title: 'Classic Editor', status: 'active', update: 'available', version: '1.6.7', update_version: '1.7.0', auto_update: 'off' },
   ]));
   assert.strictEqual(parsed[0].title, 'Classic Editor');
+});
+
+test('blocked-button reasons: snapshot + major + licence all explained', () => {
+  const flags = assessPlugin(p('jet-engine', '2.10.1', '3.9.3', { hasPackage: false }));
+  const reasons = pluginUpdateBlockReasons({ hasSnapshot: false, approveMajor: false, flags });
+  assert.deepStrictEqual(reasons.map((r) => r.action), ['snapshot', 'approve-major', 'licence']);
+  assert.match(reasons[0].detail, /snapshot/i);
+  assert.match(reasons[1].detail, /Approve major jumps/);
+  assert.match(reasons[2].detail, /licence/i);
+  // Snapshot taken + major approved: only the licence hold remains.
+  assert.deepStrictEqual(
+    pluginUpdateBlockReasons({ hasSnapshot: true, approveMajor: true, flags }).map((r) => r.action),
+    ['licence']);
+  // Ready plugin: no reasons, button acts normally.
+  assert.deepStrictEqual(pluginUpdateBlockReasons({
+    hasSnapshot: true, approveMajor: false,
+    flags: assessPlugin(p('classic-editor', '1.6.7', '1.7.0')),
+  }), []);
+  // Busy explains itself too.
+  assert.strictEqual(pluginUpdateBlockReasons({
+    hasSnapshot: true, approveMajor: true, flags: [], busy: 'snapshot',
+  })[0].action, 'wait');
+  // Batch: no snapshot + nothing selected = both steps listed.
+  assert.deepStrictEqual(batchBlockReasons({
+    hasSnapshot: false, count: 0, emptyTitle: 'Tick at least one plugin', emptyDetail: 'Tick…',
+  }).map((r) => r.code), ['no-snapshot', 'nothing-to-update']);
+  assert.deepStrictEqual(batchBlockReasons({
+    hasSnapshot: true, count: 2, emptyTitle: 'x', emptyDetail: 'y',
+  }), []);
+});
+
+test('health details: per-route status/ms/redirects/baseline comparison', () => {
+  const baseline = [
+    { label: 'home', url: 'http://x.local/', status: 200, body: '<html>ok</html>', durationMs: 40, redirects: [] },
+    { label: 'wp-admin', url: 'http://x.local/wp-admin/', status: 500, body: 'err', durationMs: 90, redirects: [] },
+  ];
+  const current = [
+    { label: 'home', url: 'http://x.local/', finalUrl: 'http://x.local/', status: 200, body: '<html>ok</html>', durationMs: 65, redirects: [] },
+    {
+      label: 'wp-admin', url: 'http://x.local/wp-admin/', finalUrl: 'http://x.local/wp-login.php',
+      status: 500, body: 'err', durationMs: 120,
+      redirects: [{ url: 'http://x.local/wp-admin/', status: 302, location: 'http://x.local/wp-login.php' }],
+    },
+    { label: 'shop', url: 'http://x.local/shop/', status: 503, body: '', durationMs: 10, redirects: [] },
+  ];
+  const details = healthDetails(current, baseline);
+  assert.strictEqual(details[0].state, 'ok');
+  assert.strictEqual(details[0].baseline?.deltaMs, 25);
+  assert.strictEqual(details[0].baseline?.statusChanged, false);
+  // Already broken in baseline -> warning, with redirect chain preserved.
+  assert.strictEqual(details[1].state, 'warning');
+  assert.strictEqual(details[1].redirectCount, 1);
+  assert.strictEqual(details[1].baseline?.wasBroken, true);
+  assert.strictEqual(details[1].baseline?.deltaMs, 30);
+  // New failure, no baseline row.
+  assert.strictEqual(details[2].state, 'failure');
+  assert.strictEqual(details[2].baseline, undefined);
+  assert.ok(details[2].problems.some((x) => x.includes('503')));
 });

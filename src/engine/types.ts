@@ -60,12 +60,46 @@ export interface UpdateRun {
   entries: PluginRunEntry[];
 }
 
+export interface HealthRedirect { url: string; status: number; location: string; }
+
 export interface HealthProbe {
   label: string;
   url: string;
   status?: number;
   body?: string;
   error?: string;
+  /** Wall-clock time for the whole redirect chain, milliseconds. */
+  durationMs?: number;
+  /** Redirect hops followed, in order (empty = direct response). */
+  redirects?: HealthRedirect[];
+  /** URL that produced the final status/body, after redirects. */
+  finalUrl?: string;
+  bodyBytes?: number;
+  checkedAt?: string;
+}
+
+/** Per-route health detail for the expandable panel (no body payload). */
+export interface HealthRouteDetail {
+  label: string;
+  url: string;
+  finalUrl: string;
+  status?: number;
+  ok: boolean;
+  state: 'ok' | 'warning' | 'failure';
+  problems: string[];
+  durationMs?: number;
+  redirectCount: number;
+  redirects: HealthRedirect[];
+  bodyBytes?: number;
+  error?: string;
+  baseline?: {
+    status?: number;
+    durationMs?: number;
+    /** current - baseline, ms (positive = slower than baseline). */
+    deltaMs?: number;
+    statusChanged: boolean;
+    wasBroken: boolean;
+  };
 }
 
 export interface HealthResult {

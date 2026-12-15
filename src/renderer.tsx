@@ -9,6 +9,9 @@
 import * as React from 'react';
 import { IPC } from './constants';
 import { displayName, filterPlugins, flagLabel, isHeld } from './engine/selection';
+import {
+  batchBlockReasons, busyReason, pluginUpdateBlockReasons, type BlockReason,
+} from './engine/blocked';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyObj = any;
@@ -48,6 +51,12 @@ const styles: Record<string, React.CSSProperties> = {
   progressBar: { height: '100%', width: '45%', borderRadius: 999, background: GREEN },
   activity: { fontSize: 12, color: INK, margin: 0, paddingLeft: 18 },
   empty: { textAlign: 'center' as const, padding: '22px 12px', color: MUTED, fontSize: 13 },
+  overlay: { position: 'fixed' as const, inset: 0, background: 'rgba(38,39,39,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 20, boxSizing: 'border-box' as const },
+  modal: { background: SURFACE, color: INK, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 20, maxWidth: 480, width: '100%', boxShadow: '0 12px 40px rgba(0,0,0,0.25)', maxHeight: '85vh', overflow: 'auto' as const },
+  modalTitle: { margin: '0 0 6px', fontSize: 17, fontWeight: 700 },
+  reason: { border: `1px solid ${BORDER}`, borderRadius: 10, padding: '10px 12px', marginBottom: 10, background: SOFT },
+  reasonTitle: { fontWeight: 700, fontSize: 13, margin: '0 0 4px' },
+  reasonDetail: { fontSize: 13, color: MUTED, margin: 0 },
 };
 function badge(text: string, bg: string): React.ReactNode {
   return <span style={{ ...styles.badge, background: bg, color: '#ffffff' }}>{text}</span>;
@@ -68,6 +77,8 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
   const [run, setRun] = React.useState<AnyObj>(null);
   const [log, setLog] = React.useState('');
   const [health, setHealth] = React.useState<AnyObj>(null);
+  const [healthOpen, setHealthOpen] = React.useState(false);
+  const [expandedRoute, setExpandedRoute] = React.useState('');
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState('');
   const [disableSlug, setDisableSlug] = React.useState('');
@@ -79,6 +90,10 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
   const logActivity = (msg: string) =>
     setActivity((a) => [`${new Date().toLocaleTimeString()} — ${msg}`, ...a].slice(0, 30));
   const nameOf = (p: AnyObj) => p.displayName || displayName(p);
+  // Greyed-out buttons stay clickable: clicking one opens this popup
+  // explaining exactly what is needed (snapshot / approval / licence / …).
+  const [notice, setNotice] = React.useState<{ title: string; reasons: BlockReason[] } | null>(null);
+  const showBlocked = (title: string, reasons: BlockReason[]) => setNotice({ title, reasons });
 
   const call = async (label: string, channel: string, ...args: AnyObj[]): Promise<AnyObj> => {
     const quiet = ['inventory', 'snapshots', 'last-run', 'log'].includes(label);
@@ -134,6 +149,55 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
     refresh();
   };
 
+  /**
+   * A button that is never truly `disabled`: when blocked it renders greyed
+   * out (aria-disabled) but clicking it pops up what to do next instead of
+   * silently doing nothing.
+   */
+  const guardedButton = (opts: {
+    label: React.ReactNode;
+    style?: React.CSSProperties;
+    reasons?: BlockReason[];
+    noticeTitle?: string;
+    title?: string;
+    onClick: () => void;
+  }): React.ReactElement => {
+    const reasons = opts.reasons || [];
+    const blocked = reasons.length > 0;
+    return (
+      <button
+        style={{ ...(opts.style || styles.btnGhost), opacity: blocked ? 0.5 : 1, cursor: blocked ? 'not-allowed' : 'pointer' }}
+        aria-disabled={blocked}
+        title={blocked ? `Why is this greyed out? ${reasons.map((r) => r.title).join(' · ')} — click for details` : opts.title}
+        onClick={() => (blocked
+          ? showBlocked(opts.noticeTitle || 'What you need to do first', reasons)
+          : opts.onClick())}
+      >
+        {opts.label}
+      </button>
+    );
+  };
+  const busyReasons = busy ? [busyReason(busy)] : [];
+
+  const noticeAction = (r: BlockReason): React.ReactNode => {
+    if (r.action === 'snapshot') {
+      return (
+        <button style={{ ...styles.btn, marginTop: 8 }} onClick={async () => {
+          setNotice(null); await call('snapshot', IPC.SNAPSHOT); refresh();
+        }}>Take snapshot now</button>
+      );
+    }
+    if (r.action === 'approve-major') {
+      return (
+        <button style={{ ...styles.btn, marginTop: 8 }} onClick={() => {
+          setSettings({ ...settings, approveMajor: true }); setNotice(null);
+          logActivity('Approved major jumps from blocked-button popup');
+        }}>Approve major jumps</button>
+      );
+    }
+    return null;
+  };
+
   return (
     <div style={styles.wrap}>
       <h2 style={styles.h}>Update Sandbox</h2>
@@ -149,58 +213,110 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
       ) : null}
       {error ? <div style={styles.error}>{error}</div> : null}
 
+      {notice ? (
+        <div style={styles.overlay} onClick={() => setNotice(null)}>
+          <div style={styles.modal} role="dialog" aria-modal="true" aria-label={notice.title}
+            onClick={(e) => e.stopPropagation()}>
+            <h3 style={styles.modalTitle}>{notice.title}</h3>
+            <p style={{ ...styles.muted, marginBottom: 12 }}>
+              {notice.reasons.length === 1 ? 'One thing is needed first:' : `${notice.reasons.length} things are needed first:`}
+            </p>
+            {notice.reasons.map((r, i) => (
+              <div key={`${r.code}-${i}`} style={styles.reason}>
+                <p style={styles.reasonTitle}>{i + 1}. {r.title}</p>
+                <p style={styles.reasonDetail}>{r.detail}</p>
+                {noticeAction(r)}
+              </div>
+            ))}
+            <button style={styles.btnGhost} onClick={() => setNotice(null)}>Got it</button>
+          </div>
+        </div>
+      ) : null}
+
       {crashed ? (
         <div style={styles.crash}>
           <h3 style={{ ...styles.cardTitle, color: '#922b21' }}>Crash / recovery</h3>
           <p style={{ fontSize: 13 }}>Health check is failing: {(health.result.failures || []).join(' | ')}</p>
-          <button style={styles.btnDanger} disabled={!!busy} onClick={async () => {
-            const entries = (run && run.entries) || [];
-            const last = entries.filter((e: AnyObj) => e.state === 'updated').pop();
-            if (last) await call('revert', IPC.REVERT_PLUGIN, last.slug, last.fromVersion);
-            refresh();
-          }}>Revert last update</button>
+          {guardedButton({
+            label: 'Revert last update', style: styles.btnDanger, reasons: busyReasons,
+            noticeTitle: 'Revert last update is greyed out',
+            onClick: async () => {
+              const entries = (run && run.entries) || [];
+              const last = entries.filter((e: AnyObj) => e.state === 'updated').pop();
+              if (last) await call('revert', IPC.REVERT_PLUGIN, last.slug, last.fromVersion);
+              refresh();
+            },
+          })}
           <select value={disableSlug} onChange={(e) => setDisableSlug(e.target.value)} style={styles.select}>
             <option value="">Disable plugin…</option>
             {plugins.map((p) => <option key={p.slug} value={p.slug}>{nameOf(p)}</option>)}
           </select>
-          <button style={styles.btnGhost} disabled={!disableSlug || !!busy} onClick={async () => {
-            await call('disable', IPC.DISABLE_PLUGIN, disableSlug); refresh();
-          }}>Disable</button>
-          {snapshots[0] ? (
-            <button style={styles.btnGhost} disabled={!!busy} onClick={async () => {
-              if (window.confirm(`Restore whole site to snapshot ${snapshots[0].id}? A safety snapshot of the current state is taken first.`)) {
-                await call('revert-site', IPC.REVERT_SITE, snapshots[0].id, true); refresh();
-              }
-            }}>Restore latest snapshot</button>
-          ) : null}
+          {guardedButton({
+            label: 'Disable',
+            reasons: [...busyReasons, ...(!disableSlug ? [{
+              code: 'no-plugin-selected', title: 'Pick a plugin to disable',
+              detail: 'Choose a plugin from the “Disable plugin…” dropdown first, then click Disable.',
+              action: 'select' as const,
+            }] : [])],
+            noticeTitle: 'Disable is greyed out',
+            onClick: async () => { await call('disable', IPC.DISABLE_PLUGIN, disableSlug); refresh(); },
+          })}
+          {snapshots[0] ? guardedButton({
+              label: 'Restore latest snapshot', reasons: busyReasons,
+              noticeTitle: 'Restore latest snapshot is greyed out',
+              onClick: async () => {
+                if (window.confirm(`Restore whole site to snapshot ${snapshots[0].id}? A safety snapshot of the current state is taken first.`)) {
+                  await call('revert-site', IPC.REVERT_SITE, snapshots[0].id, true); refresh();
+                }
+              },
+            }) : null}
         </div>
       ) : null}
 
       <div style={styles.card}>
         <h3 style={styles.cardTitle}>Run</h3>
-        <button style={styles.btnGhost} disabled={!!busy} onClick={refresh}>Refresh inventory</button>
-        <button style={styles.btnGhost} disabled={!!busy} onClick={async () => { await call('snapshot', IPC.SNAPSHOT); refresh(); }}>
-          Take snapshot
-        </button>
-        <button style={styles.btn} disabled={!!busy || !snapshots.length || !safeSlugs.length}
-          title={!snapshots.length ? 'Take a snapshot first — updates are refused without one'
-            : 'Patch/minor only, no holds, no page-builder/LMS/ecommerce stack'}
-          onClick={() => runBatch('update-safe-only', { safeOnly: true })}>
-          Update safe only ({safeSlugs.length})
-        </button>
-        <button style={styles.btnGhost} disabled={!!busy || !snapshots.length || !selected.length}
-          title={!snapshots.length ? 'Take a snapshot first — updates are refused without one' : 'Update ticked plugins in safe order'}
-          onClick={() => runBatch('update-selected', { onlySlugs: selected })}>
-          Update selected ({selected.length})
-        </button>
-        <button style={styles.btnGhost} disabled={!!busy || !snapshots.length || !updates.length}
-          title={!snapshots.length ? 'Take a snapshot first — updates are refused without one' : 'All updates, held ones skipped with reasons'}
-          onClick={() => runBatch('run-updates', {})}>
-          Update all one-by-one ({updates.length} available)
-        </button>
-        <button style={styles.btnGhost} disabled={!!busy} onClick={async () => {
-          const h = await call('health', IPC.HEALTH); if (h) setHealth(h);
-        }}>Health check</button>
+        {guardedButton({ label: 'Refresh inventory', reasons: busyReasons, noticeTitle: 'Refresh inventory is greyed out', onClick: refresh })}
+        {guardedButton({
+          label: 'Take snapshot', reasons: busyReasons, noticeTitle: 'Take snapshot is greyed out',
+          onClick: async () => { await call('snapshot', IPC.SNAPSHOT); refresh(); },
+        })}
+        {guardedButton({
+          label: `Update safe only (${safeSlugs.length})`, style: styles.btn,
+          title: 'Patch/minor only, no holds, no page-builder/LMS/ecommerce stack',
+          noticeTitle: 'Update safe only is greyed out',
+          reasons: batchBlockReasons({
+            hasSnapshot: !!snapshots.length, count: safeSlugs.length, busy,
+            emptyTitle: 'No safe updates right now',
+            emptyDetail: 'Safe means active, patch/minor only, no holds, and not page-builder/LMS/ecommerce. Held or major updates can still be run individually below once their requirements are met.',
+          }),
+          onClick: () => runBatch('update-safe-only', { safeOnly: true }),
+        })}
+        {guardedButton({
+          label: `Update selected (${selected.length})`,
+          title: 'Update ticked plugins in safe order',
+          noticeTitle: 'Update selected is greyed out',
+          reasons: batchBlockReasons({
+            hasSnapshot: !!snapshots.length, count: selected.length, busy,
+            emptyTitle: 'Tick at least one plugin',
+            emptyDetail: 'Tick the checkbox beside each plugin you want to update in the inventory below, then click Update selected.',
+          }),
+          onClick: () => runBatch('update-selected', { onlySlugs: selected }),
+        })}
+        {guardedButton({
+          label: `Update all one-by-one (${updates.length} available)`,
+          title: 'All updates, held ones skipped with reasons',
+          noticeTitle: 'Update all is greyed out',
+          reasons: batchBlockReasons({
+            hasSnapshot: !!snapshots.length, count: updates.length, busy,
+            emptyTitle: 'No updates available',
+            emptyDetail: 'Every plugin is already up to date. Hit “Refresh inventory” if you expected updates to appear.',
+          }),
+          onClick: () => runBatch('run-updates', {}),
+        })}
+        {guardedButton({
+          label: 'Health check', reasons: busyReasons, noticeTitle: 'Health check is greyed out',
+          onClick: async () => { const h = await call('health', IPC.HEALTH); if (h) { setHealth(h); setHealthOpen(!h.result.ok); } },
+        })}
         <div style={{ marginTop: 12 }}>
           <label style={styles.label}>
             <input type="checkbox" checked={!!settings.autoUpdateEnabled} onChange={async (e) => {
@@ -219,11 +335,88 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
             }} /> Safe mode (boot with plugins disabled)
           </label>
         </div>
-        {health && health.result ? (
-          <p style={{ fontSize: 13, color: health.result.ok ? GREEN_DARK : '#c0392b' }}>
-            Health: {health.result.ok ? 'OK' : `FAILING — ${(health.result.failures || []).join(' | ')}`}
-          </p>
-        ) : null}
+        {health && health.result ? (() => {
+          const details: AnyObj[] = health.details || (health.probes || []).map((pr: AnyObj) => ({
+            label: pr.label, url: pr.url, finalUrl: pr.finalUrl || pr.url, status: pr.status,
+            state: pr.error || (pr.status >= 500) ? 'failure' : 'ok', problems: pr.error ? [pr.error] : [],
+            durationMs: pr.durationMs, redirectCount: (pr.redirects || []).length,
+            redirects: pr.redirects || [], bodyBytes: pr.bodyBytes, error: pr.error,
+          }));
+          const fmtMs = (ms: AnyObj) => (ms === undefined || ms === null ? '—' : `${Math.round(ms)} ms`);
+          const stateColor = (st: string) => (st === 'ok' ? GREEN : st === 'warning' ? '#b7950b' : '#c0392b');
+          return (
+            <div style={{ marginTop: 10 }}>
+              <p style={{ fontSize: 13, color: health.result.ok ? GREEN_DARK : '#c0392b', margin: '0 0 6px' }}>
+                Health: {health.result.ok ? 'OK' : `FAILING — ${(health.result.failures || []).join(' | ')}`}
+                {health.durationMs !== undefined ? ` (${details.length} routes, ${fmtMs(health.durationMs)} total)` : ''}
+                {health.baseline ? ' · compared to previous check' : ' · no baseline yet (next check compares to this one)'}
+              </p>
+              {(health.result.warnings || []).map((w: string, i: number) => (
+                <p key={i} style={{ fontSize: 12, color: '#7d6608', margin: '2px 0' }}>⚠ {w}</p>
+              ))}
+              <button style={styles.btnGhost} aria-expanded={healthOpen}
+                onClick={() => setHealthOpen(!healthOpen)}>
+                {healthOpen ? 'Hide route details' : 'Show route details'}
+              </button>
+              {healthOpen ? (
+                <table style={{ ...styles.table, marginTop: 8 }}>
+                  <thead><tr>
+                    <th style={styles.th}>Route</th><th style={styles.th}>Status</th>
+                    <th style={styles.th}>Time</th><th style={styles.th}>Redirects</th>
+                    <th style={styles.th}>Baseline</th><th style={styles.th}>Result</th>
+                  </tr></thead>
+                  <tbody>
+                    {details.map((d: AnyObj) => (
+                      <React.Fragment key={d.label}>
+                        <tr onClick={() => setExpandedRoute(expandedRoute === d.label ? '' : d.label)}
+                          style={{ cursor: 'pointer' }} title="Click for full route detail">
+                          <td style={styles.td}><strong>{expandedRoute === d.label ? '▾' : '▸'} {d.label}</strong>
+                            <div style={styles.slug}>{d.url}</div></td>
+                          <td style={styles.td}>{d.status !== undefined ? d.status : '—'}{d.error ? ` (${d.error})` : ''}</td>
+                          <td style={styles.td}>{fmtMs(d.durationMs)}</td>
+                          <td style={styles.td}>{d.redirectCount || 0}</td>
+                          <td style={styles.td}>{d.baseline
+                            ? `${d.baseline.status !== undefined ? d.baseline.status : '—'} · ${fmtMs(d.baseline.durationMs)}`
+                              + (d.baseline.deltaMs !== undefined ? ` (${d.baseline.deltaMs >= 0 ? '+' : ''}${Math.round(d.baseline.deltaMs)} ms)` : '')
+                              + (d.baseline.statusChanged ? ' · status changed' : '')
+                              + (d.baseline.wasBroken ? ' · was broken' : '')
+                            : '—'}</td>
+                          <td style={styles.td}>{badge(d.state, stateColor(d.state))}</td>
+                        </tr>
+                        {expandedRoute === d.label ? (
+                          <tr><td style={{ ...styles.td, background: SOFT }} colSpan={6}>
+                            <div style={{ fontSize: 12 }}>
+                              <div><strong>Requested:</strong> {d.url}</div>
+                              <div><strong>Final URL:</strong> {d.finalUrl}</div>
+                              <div><strong>Status code:</strong> {d.status !== undefined ? d.status : 'none'}{d.error ? ` — ${d.error}` : ''}</div>
+                              <div><strong>Response time:</strong> {fmtMs(d.durationMs)}
+                                {d.baseline && d.baseline.deltaMs !== undefined
+                                  ? ` (baseline ${fmtMs(d.baseline.durationMs)}, ${d.baseline.deltaMs >= 0 ? '+' : ''}${Math.round(d.baseline.deltaMs)} ms)` : ''}</div>
+                              <div><strong>Body size:</strong> {d.bodyBytes !== undefined ? `${d.bodyBytes.toLocaleString()} bytes` : '—'}</div>
+                              <div><strong>Redirect chain:</strong>{' '}
+                                {d.redirects && d.redirects.length
+                                  ? d.redirects.map((r: AnyObj) => `${r.status} ${r.url} → ${r.location}`).join('  ·  ')
+                                  : 'none (direct response)'}</div>
+                              <div><strong>Baseline comparison:</strong>{' '}
+                                {d.baseline
+                                  ? `was ${d.baseline.status !== undefined ? d.baseline.status : '—'} in ${fmtMs(d.baseline.durationMs)}`
+                                    + (d.baseline.statusChanged ? '; status changed' : '; status unchanged')
+                                    + (d.baseline.wasBroken ? '; already broken before, so this is a warning not a new failure' : '')
+                                  : 'no baseline for this route yet'}</div>
+                              {d.problems && d.problems.length
+                                ? <div style={{ color: '#c0392b' }}><strong>Problems:</strong> {d.problems.join('; ')}</div>
+                                : <div style={{ color: GREEN_DARK }}><strong>Problems:</strong> none</div>}
+                            </div>
+                          </td></tr>
+                        ) : null}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              ) : null}
+            </div>
+          );
+        })() : null}
       </div>
 
       <div style={styles.card}>
@@ -260,11 +453,25 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
           <table style={styles.table}>
             <thead><tr>
               <th style={styles.th}>
-                <input type="checkbox" checked={allVisibleSelected} disabled={!selectableVisible.length}
-                  title="Select all visible updatable plugins"
-                  onChange={(e) => setSelected(e.target.checked
-                    ? [...new Set([...selected, ...selectableVisible.map((p) => p.slug)])]
-                    : selected.filter((slug) => !selectableVisible.some((p) => p.slug === slug)))} />
+                <input type="checkbox" checked={allVisibleSelected}
+                  aria-disabled={!selectableVisible.length}
+                  style={{ opacity: selectableVisible.length ? 1 : 0.5, cursor: selectableVisible.length ? 'pointer' : 'not-allowed' }}
+                  title={selectableVisible.length ? 'Select all visible updatable plugins' : 'Nothing selectable — click to see why'}
+                  onChange={(e) => {
+                    if (!selectableVisible.length) {
+                      showBlocked('Nothing to select', [{
+                        code: 'nothing-selectable', title: 'No selectable updates in view',
+                        detail: updates.length
+                          ? 'Every visible update is held (major jump needs approval, or licence/package missing). Click a held plugin’s Update button to see exactly what it needs, or clear the search/filter.'
+                          : 'No updates are available. Hit “Refresh inventory” if you expected some.',
+                        action: 'select',
+                      }]);
+                      return;
+                    }
+                    setSelected(e.target.checked
+                      ? [...new Set([...selected, ...selectableVisible.map((p) => p.slug)])]
+                      : selected.filter((slug) => !selectableVisible.some((p) => p.slug === slug)));
+                  }} />
               </th>
               <th style={styles.th}>Plugin</th><th style={styles.th}>Current</th><th style={styles.th}>Update</th>
               <th style={styles.th}>Status</th><th style={styles.th}>Flags</th><th style={styles.th}>Auto-update</th><th style={styles.th}>Action</th>
@@ -275,9 +482,18 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                   <td style={styles.td}>
                     {p.updateAvailable ? (
                       <input type="checkbox" checked={selected.includes(p.slug)}
-                        disabled={isHeld(p.flags || [], settings.approveMajor)}
-                        title={isHeld(p.flags || [], settings.approveMajor) ? 'Held — resolve the flag first' : `Select ${nameOf(p)}`}
-                        onChange={(e) => toggleSelect(p.slug, e.target.checked)} />
+                        aria-disabled={isHeld(p.flags || [], settings.approveMajor)}
+                        style={{ opacity: isHeld(p.flags || [], settings.approveMajor) ? 0.5 : 1, cursor: isHeld(p.flags || [], settings.approveMajor) ? 'not-allowed' : 'pointer' }}
+                        title={isHeld(p.flags || [], settings.approveMajor) ? 'Held — click to see what is needed' : `Select ${nameOf(p)}`}
+                        onChange={(e) => {
+                          if (isHeld(p.flags || [], settings.approveMajor)) {
+                            showBlocked(`${nameOf(p)} is held`, pluginUpdateBlockReasons({
+                              hasSnapshot: true, approveMajor: settings.approveMajor, flags: p.flags || [],
+                            }));
+                            return;
+                          }
+                          toggleSelect(p.slug, e.target.checked);
+                        }} />
                     ) : null}
                   </td>
                   <td style={styles.td}>
@@ -298,26 +514,20 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                     }} />
                   </td>
                   <td style={styles.td}>
-                    {p.updateAvailable ? (() => {
-                      const majorHeld = (p.flags || []).some((f: AnyObj) => f.code === 'major-jump') && !settings.approveMajor;
-                      const licenceHeld = (p.flags || []).some((f: AnyObj) => f.severity === 'hold' && f.code !== 'major-jump');
-                      const blocked = !snapshots.length || majorHeld || licenceHeld;
-                      const title = !snapshots.length
-                        ? 'Take a snapshot first — updates are refused without one'
-                        : majorHeld ? 'Major jump held — tick “Approve major jumps” to allow'
-                        : licenceHeld ? 'Held: licence/no update package'
-                        : `Update ${nameOf(p)} ${p.version} → ${p.updateVersion} with health check + auto-rollback`;
-                      return (
-                        <button style={{ ...styles.btnGhost, opacity: blocked ? 0.5 : 1 }} disabled={!!busy || blocked} title={title}
-                          onClick={async () => {
-                            const result = await call(`update-${p.slug}`, IPC.UPDATE_PLUGIN, p.slug, { approveMajor: settings.approveMajor });
-                            if (result) setRun(result.run);
-                            refresh();
-                          }}>
-                          {busy === `update-${p.slug}` ? 'Updating…' : `Update to ${p.updateVersion}`}
-                        </button>
-                      );
-                    })() : <span style={styles.muted}>Up to date</span>}
+                    {p.updateAvailable ? guardedButton({
+                      label: busy === `update-${p.slug}` ? 'Updating…' : `Update to ${p.updateVersion}`,
+                      title: `Update ${nameOf(p)} ${p.version} → ${p.updateVersion} with health check + auto-rollback`,
+                      noticeTitle: `${nameOf(p)} update is greyed out`,
+                      reasons: pluginUpdateBlockReasons({
+                        hasSnapshot: !!snapshots.length, approveMajor: settings.approveMajor,
+                        flags: p.flags || [], busy,
+                      }),
+                      onClick: async () => {
+                        const result = await call(`update-${p.slug}`, IPC.UPDATE_PLUGIN, p.slug, { approveMajor: settings.approveMajor });
+                        if (result) setRun(result.run);
+                        refresh();
+                      },
+                    }) : <span style={styles.muted}>Up to date</span>}
                   </td>
                 </tr>
               ))}
@@ -348,20 +558,24 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                   <td style={styles.td}>{stateBadge(e.state)}</td>
                   <td style={styles.td}>{e.reason || ''}</td>
                   <td style={styles.td}>
-                    {e.state === 'updated' ? (
-                      <button style={styles.btnGhost} disabled={!!busy} onClick={async () => {
-                        await call('revert', IPC.REVERT_PLUGIN, e.slug, e.fromVersion); refresh();
-                      }}>Revert to {e.fromVersion}</button>
-                    ) : null}
+                    {e.state === 'updated' ? guardedButton({
+                        label: `Revert to ${e.fromVersion}`, reasons: busyReasons,
+                        noticeTitle: 'Revert is greyed out',
+                        onClick: async () => { await call('revert', IPC.REVERT_PLUGIN, e.slug, e.fromVersion); refresh(); },
+                      }) : null}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <button style={{ ...styles.btnGhost, marginTop: 10 }} disabled={!!busy} onClick={async () => {
-            const r = await call('runbook', IPC.EXPORT_RUNBOOK, run.id);
-            if (r) setLog(`Runbook written to ${r.file}\n\n${r.markdown}`);
-          }}>Export live-replication runbook</button>
+          <div style={{ marginTop: 10 }}>{guardedButton({
+            label: 'Export live-replication runbook', reasons: busyReasons,
+            noticeTitle: 'Export runbook is greyed out',
+            onClick: async () => {
+              const r = await call('runbook', IPC.EXPORT_RUNBOOK, run.id);
+              if (r) setLog(`Runbook written to ${r.file}\n\n${r.markdown}`);
+            },
+          })}</div>
         </div>
       ) : null}
 
@@ -390,11 +604,15 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
                   <td style={styles.td}>{s.id}</td><td style={styles.td}>{s.createdAt}</td>
                   <td style={styles.td}>{s.fileCount}</td><td style={styles.td}>{s.label || ''}</td>
                   <td style={styles.td}>
-                    <button style={styles.btnGhost} disabled={!!busy} onClick={async () => {
-                      if (window.confirm(`Restore whole site to snapshot ${s.id}? A safety snapshot of the current state is taken first.`)) {
-                        await call('revert-site', IPC.REVERT_SITE, s.id, true); refresh();
-                      }
-                    }}>Restore site</button>
+                    {guardedButton({
+                      label: 'Restore site', reasons: busyReasons,
+                      noticeTitle: 'Restore site is greyed out',
+                      onClick: async () => {
+                        if (window.confirm(`Restore whole site to snapshot ${s.id}? A safety snapshot of the current state is taken first.`)) {
+                          await call('revert-site', IPC.REVERT_SITE, s.id, true); refresh();
+                        }
+                      },
+                    })}
                   </td>
                 </tr>
               ))}
@@ -405,9 +623,10 @@ function Panel({ site, ipcAsync }: { site: AnyObj; ipcAsync: AnyObj }): React.Re
 
       <div style={styles.card}>
         <h3 style={styles.cardTitle}>Crash log (wp-content/debug.log tail)</h3>
-        <button style={{ ...styles.btnGhost, marginBottom: 8 }} disabled={!!busy} onClick={async () => {
-          const r = await call('log', IPC.CRASH_LOG, 200); if (r) setLog(r.log || '');
-        }}>Refresh log</button>
+        <div style={{ marginBottom: 8 }}>{guardedButton({
+          label: 'Refresh log', reasons: busyReasons, noticeTitle: 'Refresh log is greyed out',
+          onClick: async () => { const r = await call('log', IPC.CRASH_LOG, 200); if (r) setLog(r.log || ''); },
+        })}</div>
         <div style={styles.log}>{log || '(empty — enable WP_DEBUG_LOG to capture fatals)'}</div>
       </div>
     </div>

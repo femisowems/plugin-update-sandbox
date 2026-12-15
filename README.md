@@ -27,11 +27,19 @@ at a time, health-check after each, and roll back the one that breaks.
    (updates/safe/held/active/inactive), tick-box **bulk-selected** updates,
    and **Update safe only** (active patch/minor, no holds, non-critical
    stack) as the one-click batch. Flags carry plain-English labels with
-   explanations on hover; an activity log records the session.
+   explanations on hover; an activity log records the session. Greyed-out
+   buttons and held checkboxes stay clickable — clicking one pops up exactly
+   what is needed first (take a snapshot, approve major jumps, fix a
+   licence/package hold, tick a plugin, or wait for the running task), with
+   one-click actions for the snapshot and major-approval steps.
 4. **Health check after each** — home, wp-login, wp-admin, plus shop/cart/checkout
    (WooCommerce) and courses (LearnDash): HTTP status, fatal-string scan, empty-body
    (white screen) detection, and a `debug.log` diff. Compared against a pre-run
-   baseline, so already-broken pages don't false-positive.
+   baseline, so already-broken pages don't false-positive. The panel's expandable
+   route-details table shows per-route status code, response time (ms), redirect
+   chain, final URL, body size, problems, and baseline comparison (previous
+   status, ms delta, status-changed / already-broken) — manual checks compare
+   against the previous check.
 5. **Auto-rollback** — on health failure, reinstall the exact previous version
    (`wp plugin install <slug> --version=<prev> --force --skip-plugins --skip-themes`),
    re-check, and mark the plugin held/rolled-back with the reason.

@@ -1,4 +1,4 @@
-import type { HealthProbe, HealthResult } from './types';
+import type { HealthProbe, HealthResult, HealthRouteDetail } from './types';
 
 export const FATAL_STRINGS = [
   'Fatal error', 'Parse error', 'Uncaught Error', 'Uncaught TypeError',
@@ -29,6 +29,32 @@ export function bodyHasFatal(body?: string): string | undefined {
   return FATAL_STRINGS.find((s) => body.toLowerCase().includes(s.toLowerCase()));
 }
 
+/** Problems with a single probe, ignoring baseline. Pure. */
+export function probeProblems(probe: HealthProbe): string[] {
+  const problems: string[] = [];
+  if (probe.error) problems.push(`request failed: ${probe.error}`);
+  else if (probe.status === undefined) problems.push('no HTTP status returned');
+  else if (probe.status >= 500) problems.push(`HTTP ${probe.status}`);
+  else if (probe.status === 404 && probe.label === 'home') problems.push('HTTP 404 on home page');
+  const fatal = bodyHasFatal(probe.body);
+  if (fatal) problems.push(`fatal string in body: "${fatal}"`);
+  // Only a 200 with no body is a white-screen signal. Redirects (3xx)
+  // legitimately have empty bodies — wp-admin -> wp-login is a 302 —
+  // and the probe follows them, so a final 3xx is not a failure.
+  // bodyBytes covers stripped probes (body not sent over IPC).
+  const emptyBody = probe.body !== undefined
+    ? probe.body.trim().length === 0
+    : probe.bodyBytes !== undefined && probe.bodyBytes === 0;
+  if (probe.status === 200 && emptyBody) {
+    problems.push('empty body (possible white screen)');
+  }
+  return problems;
+}
+
+export function probeBroken(probe?: HealthProbe): boolean {
+  return !!probe && probeProblems(probe).length > 0;
+}
+
 /**
  * Evaluate post-update probes against an optional pre-update baseline.
  * A probe that was already broken in the baseline is a warning, not a
@@ -42,27 +68,12 @@ export function evaluateHealth(
   const baselineByLabel = new Map((opts.baseline || []).map((p) => [p.label, p]));
 
   for (const probe of probes) {
-    const problems: string[] = [];
-    if (probe.error) problems.push(`request failed: ${probe.error}`);
-    else if (probe.status === undefined) problems.push('no HTTP status returned');
-    else if (probe.status >= 500) problems.push(`HTTP ${probe.status}`);
-    else if (probe.status === 404 && probe.label === 'home') problems.push('HTTP 404 on home page');
-    const fatal = bodyHasFatal(probe.body);
-    if (fatal) problems.push(`fatal string in body: "${fatal}"`);
-    // Only a 200 with no body is a white-screen signal. Redirects (3xx)
-    // legitimately have empty bodies — wp-admin -> wp-login is a 302 —
-    // and the probe follows them, so a final 3xx is not a failure.
-    if (probe.status === 200 && probe.body !== undefined && probe.body.trim().length === 0) {
-      problems.push('empty body (possible white screen)');
-    }
+    const problems = probeProblems(probe);
     if (!problems.length) continue;
-    const base = baselineByLabel.get(probe.label);
-    const baseBroken = base && (base.error || (base.status !== undefined && base.status >= 500)
-      || (base.status === 200 && base.body !== undefined && base.body.trim().length === 0)
-      || bodyHasFatal(base.body));
     const msg = `${probe.label} (${probe.url}): ${problems.join('; ')}`;
-    if (baseBroken) warnings.push(`${msg} — already broken before the update, not counted as new.`);
-    else failures.push(msg);
+    if (probeBroken(baselineByLabel.get(probe.label))) {
+      warnings.push(`${msg} — already broken before the update, not counted as new.`);
+    } else failures.push(msg);
   }
 
   const newDebugLines = diffDebugLog(opts.debugLogBefore || '', opts.debugLogAfter || '');
@@ -70,6 +81,56 @@ export function evaluateHealth(
   for (const line of fatalLines) failures.push(`debug.log: ${line.trim().slice(0, 300)}`);
 
   return { ok: failures.length === 0, failures, warnings, fatalLines, newDebugLines };
+}
+
+/**
+ * Per-route detail rows for the expandable health panel: status code,
+ * timing, redirect chain, and baseline comparison (status change, ms
+ * delta, already-broken-before). No body payload. Pure.
+ */
+export function healthDetails(probes: HealthProbe[], baseline: HealthProbe[] = []): HealthRouteDetail[] {
+  const baselineByLabel = new Map(baseline.map((p) => [p.label, p]));
+  return probes.map((probe) => {
+    const problems = probeProblems(probe);
+    const base = baselineByLabel.get(probe.label);
+    const wasBroken = probeBroken(base);
+    const state = !problems.length ? 'ok' : wasBroken ? 'warning' : 'failure';
+    return {
+      label: probe.label,
+      url: probe.url,
+      finalUrl: probe.finalUrl || probe.url,
+      status: probe.status,
+      ok: state !== 'failure',
+      state,
+      problems,
+      durationMs: probe.durationMs,
+      redirectCount: (probe.redirects || []).length,
+      redirects: probe.redirects || [],
+      bodyBytes: probe.bodyBytes !== undefined
+        ? probe.bodyBytes
+        : probe.body !== undefined ? Buffer.byteLength(probe.body, 'utf8') : undefined,
+      error: probe.error,
+      baseline: base ? {
+        status: base.status,
+        durationMs: base.durationMs,
+        deltaMs: probe.durationMs !== undefined && base.durationMs !== undefined
+          ? probe.durationMs - base.durationMs : undefined,
+        statusChanged: probe.status !== base.status,
+        wasBroken,
+      } : undefined,
+    };
+  });
+}
+
+/** Strip bodies before IPC/storage; keep size + timing + redirects. */
+export function stripProbeBody(probe: HealthProbe): HealthProbe {
+  const { body, ...rest } = probe;
+  return {
+    ...rest,
+    bodyBytes: probe.bodyBytes !== undefined
+      ? probe.bodyBytes
+      : body !== undefined ? Buffer.byteLength(body, 'utf8') : undefined,
+  };
 }
 
 /** Key pages to probe, given which stacks are active. */
