@@ -4,7 +4,7 @@ Snapshot-first, one-by-one WordPress **plugin** updates inside [Local](https://l
 with health checks, auto-rollback, revert/crash recovery, and a live-replication
 runbook. By StarterDev. Plugins only — no AI layer, by design.
 
-**Current version: v0.2.1**
+**Current version: v0.2.2**
 
 ![Plugin Update Sandbox panel in Local (generic demo)](docs/screenshot.svg)
 
@@ -92,6 +92,8 @@ at a time, health-check after each, and roll back the one that breaks.
 - ✅ v0.2.1: panel cleanup — primary update actions first, secondary
   actions/settings tucked into collapsible sections, simpler inventory
   notes/badges, compact Auto/Pin toggles. No features removed.
+- ✅ v0.2.2: richer add-on detail page — fuller description, keywords,
+  homepage/repository/issues links, larger icon glyph on the tile.
 - ⚠️ A full update + auto-rollback cycle on a healthy site is still not proven
   end-to-end in Local (logic is unit-tested; the live run is the remaining
   proof). Test on a throwaway site first.
